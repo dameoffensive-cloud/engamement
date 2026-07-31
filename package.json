@@ -1,0 +1,24 @@
+{
+  "name": "clip-bot-saas",
+  "version": "0.1.0",
+  "description": "Hosted multi-tenant version of clip-bot: streamers sign in with Twitch, connect a Discord channel, and pay via PayPal for the Pro tier.",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.3.0",
+    "cookie-session": "^2.1.0",
+    "discord.js": "^14.14.1",
+    "dotenv": "^16.4.5",
+    "ejs": "^3.1.10",
+    "express": "^4.19.2",
+    "ws": "^8.16.0"
+  },
+  "license": "MIT"
+}
