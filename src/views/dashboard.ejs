@@ -1,1 +1,77 @@
-test
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>GrowLive Dashboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 20px; color: #1a1a1a; }
+    h1 { font-size: 1.5rem; }
+    .card { border: 1px solid #e2e2e2; border-radius: 8px; padding: 20px; margin-bottom: 20px; }
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 0.8rem; font-weight: 600; }
+    .badge.free { background: #eee; color: #444; }
+    .badge.pro { background: #ecfdf5; color: #059669; }
+    label { display: block; margin-top: 12px; font-weight: 600; font-size: 0.9rem; }
+    input[type=text] { width: 100%; padding: 8px; margin-top: 4px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+    select { padding: 8px; margin-top: 4px; }
+    .btn { display: inline-block; margin-top: 16px; padding: 10px 18px; background: #9146ff; color: #fff;
+           text-decoration: none; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; }
+    .btn.secondary { background: #eee; color: #333; }
+    .muted { color: #777; font-size: 0.9rem; }
+    form { margin: 0; }
+  </style>
+</head>
+<body>
+  <h1>Hey, <%= user.twitch_login %> 👋</h1>
+
+  <div class="card">
+    <span class="badge <%= isPro ? 'pro' : 'free' %>"><%= isPro ? 'PRO' : 'FREE' %></span>
+    <p class="muted">
+      <% if (isPro) { %>
+        Unlimited clips this month.
+      <% } else { %>
+        <%= usage %> / <%= freeCap %> clips used this month.
+      <% } %>
+    </p>
+
+    <% if (!isPro) { %>
+      <a class="btn" href="/billing/subscribe">Upgrade to Pro — $7/mo</a>
+    <% } else { %>
+      <form method="POST" action="/billing/cancel" onsubmit="return confirm('Cancel your Pro subscription?');">
+        <button class="btn secondary" type="submit">Cancel subscription</button>
+      </form>
+    <% } %>
+  </div>
+
+  <div class="card">
+    <h3>Discord</h3>
+    <p class="muted">Invite the bot to your server, then paste the channel ID it should post clips to.</p>
+    <% if (discordInviteUrl) { %>
+      <p><a href="<%= discordInviteUrl %>" target="_blank" rel="noopener">Invite GrowLive to your Discord server</a></p>
+    <% } %>
+
+    <form method="POST" action="/settings">
+      <label for="discordChannelId">Discord channel ID</label>
+      <input type="text" id="discordChannelId" name="discordChannelId" value="<%= user.discord_channel_id || '' %>" placeholder="e.g. 123456789012345678" />
+
+      <label for="sensitivity">Spike sensitivity <% if (!isPro) { %><span class="muted">(Pro only — locked to Medium)</span><% } %></label>
+      <select id="sensitivity" name="sensitivity" <%= isPro ? '' : 'disabled' %>>
+        <option value="low" <%= user.sensitivity === 'low' ? 'selected' : '' %>>Low — big moments only</option>
+        <option value="medium" <%= user.sensitivity === 'medium' ? 'selected' : '' %>>Medium</option>
+        <option value="high" <%= user.sensitivity === 'high' ? 'selected' : '' %>>High — catches smaller spikes</option>
+      </select>
+
+      <label>
+        <input type="checkbox" name="autoPost" <%= user.auto_post ? 'checked' : '' %> />
+        Auto-post clips immediately (uncheck to require mod approval via reactions)
+      </label>
+
+      <button class="btn" type="submit">Save settings</button>
+    </form>
+  </div>
+
+  <form method="POST" action="/logout">
+    <button class="btn secondary" type="submit">Log out</button>
+  </form>
+</body>
+</html>

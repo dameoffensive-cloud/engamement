@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>GrowLive — auto-clip your Twitch chat spikes</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 80px auto; padding: 0 20px; color: #1a1a1a; }
+    h1 { font-size: 1.8rem; }
+    p { line-height: 1.5; color: #444; }
+    .btn { display: inline-block; margin-top: 24px; padding: 12px 22px; background: #9146ff; color: #fff;
+           text-decoration: none; border-radius: 6px; font-weight: 600; }
+    .btn:hover { background: #7c3aed; }
+    .tiers { display: flex; gap: 24px; margin-top: 40px; }
+    .tier { flex: 1; border: 1px solid #e2e2e2; border-radius: 8px; padding: 16px; }
+    .tier h3 { margin-top: 0; }
+  </style>
+</head>
+<body>
+  <h1>GrowLive</h1>
+  <p>Watches your Twitch chat in real time. When it spikes — a raid, a big sub train, chat blowing up — GrowLive
+     auto-creates a clip and drops it in your Discord immediately, so people already there know something's
+     happening on the live stream right now.</p>
+
+  <a class="btn" href="/auth/twitch">Log in with Twitch</a>
+
+  <div class="tiers">
+    <div class="tier">
+      <h3>Free</h3>
+      <p>Fixed sensitivity<br/>Up to <%= freeCap %> clips/month<br/>Auto-post to Discord</p>
+    </div>
+    <div class="tier">
+      <h3>Pro — $7/mo</h3>
+      <p>Unlimited clips<br/>Adjustable sensitivity<br/>Longer clip retention</p>
+    </div>
+  </div>
+</body>
+</html>

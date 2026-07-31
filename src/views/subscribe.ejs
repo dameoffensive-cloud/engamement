@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Upgrade to GrowLive Pro</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 420px; margin: 60px auto; padding: 0 20px; color: #1a1a1a; text-align: center; }
+    #paypal-button-container { margin-top: 24px; }
+    .status { margin-top: 16px; font-size: 0.9rem; color: #555; }
+  </style>
+</head>
+<body>
+  <h1>Upgrade to Pro</h1>
+  <p>$7/mo — unlimited clips, adjustable sensitivity, longer retention.</p>
+
+  <div id="paypal-button-container"></div>
+  <p class="status" id="status"></p>
+
+  <script src="https://www.paypal.com/sdk/js?client-id=<%= paypalClientId %>&vault=true&intent=subscription"></script>
+  <script>
+    paypal.Buttons({
+      style: { shape: 'pill', color: 'gold', layout: 'vertical', label: 'subscribe' },
+      createSubscription: function (data, actions) {
+        return actions.subscription.create({ plan_id: '<%= paypalPlanId %>' });
+      },
+      onApprove: function (data) {
+        document.getElementById('status').innerText = 'Confirming your subscription...';
+        fetch('/billing/confirm', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ subscriptionID: data.subscriptionID }),
+        })
+          .then((r) => r.json())
+          .then((result) => {
+            if (result.ok) {
+              window.location.href = '/dashboard';
+            } else {
+              document.getElementById('status').innerText = 'Something went wrong: ' + (result.error || 'unknown error');
+            }
+          });
+      },
+      onError: function (err) {
+        console.error(err);
+        document.getElementById('status').innerText = 'PayPal error — please try again.';
+      },
+    }).render('#paypal-button-container');
+  </script>
+</body>
+</html>
