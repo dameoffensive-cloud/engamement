@@ -1,4 +1,4 @@
-# clip-bot-saas
+# GrowLive
 
 Hosted, multi-tenant version of clip-bot. Streamers log in with Twitch,
 invite one shared Discord bot to their server and point it at a channel,
@@ -16,7 +16,7 @@ account-level objects:
 
 1. **A Product + a Plan.** Log into
    [developer.paypal.com/dashboard](https://developer.paypal.com/dashboard),
-   go to your app, and under Subscriptions create a Product ("ClipBot Pro")
+   go to your app, and under Subscriptions create a Product ("GrowLive Pro")
    and a monthly billing Plan on it (e.g. $7/mo). Copy the **Plan ID**
    (looks like `P-XXXXXXXXXXXXXXXXXXXX`) into `PAYPAL_PLAN_ID`.
 2. **A webhook.** Under your app's Webhooks settings, add
