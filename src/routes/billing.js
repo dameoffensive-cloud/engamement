@@ -1,66 +1,74 @@
 import express from 'express';
-import { config } from '../config.js';
-import { getSubscription, cancelSubscription } from '../billing/paypal.js';
+import { createCheckoutSession, getCheckoutSession, cancelSubscription } from '../billing/stripe.js';
 import { setUserPlan, getUserById } from '../db.js';
 import { restartTenant } from '../tenantManager.js';
 import { requireLogin } from './auth.js';
 
 export const billingRouter = express.Router();
 
-billingRouter.get('/billing/subscribe', requireLogin, (req, res) => {
-  res.render('subscribe', {
-    paypalClientId: config.paypal.clientId,
-    paypalPlanId: config.paypal.planId,
-  });
+/**
+ * Kicks off a Stripe Checkout session and sends the browser straight to
+ * Stripe's hosted payment page — no custom form or client-side JS needed.
+ */
+billingRouter.get('/billing/subscribe', requireLogin, async (req, res) => {
+  const user = getUserById(req.session.userId);
+  try {
+    const session = await createCheckoutSession(user);
+    res.redirect(303, session.url);
+  } catch (err) {
+    console.error('[billing] failed to create checkout session:', err.message);
+    res.status(500).send('Could not start checkout — please try again.');
+  }
 });
 
 /**
- * Called from the frontend's PayPal button onApprove() with the
- * subscriptionID PayPal handed back after the buyer approved. We don't
- * trust the client's word for it — we look the subscription up on PayPal's
- * side and only grant Pro if it's genuinely ACTIVE. The webhook handler is
- * the source of truth for ongoing status (cancellations, payment failures);
- * this confirm step just gives the user instant feedback instead of making
- * them wait for the webhook to land.
+ * Stripe redirects here after a successful checkout. The webhook
+ * (checkout.session.completed) is the real source of truth and usually
+ * arrives within a second or two, but we also check the session directly
+ * here so the user gets instant "you're Pro now" feedback instead of
+ * waiting on webhook timing.
  */
-billingRouter.post('/billing/confirm', requireLogin, async (req, res) => {
-  const { subscriptionID } = req.body;
-  if (!subscriptionID) return res.status(400).json({ error: 'subscriptionID required' });
+billingRouter.get('/billing/success', requireLogin, async (req, res) => {
+  const { session_id } = req.query;
+  if (!session_id) return res.redirect('/dashboard');
 
   try {
-    const sub = await getSubscription(subscriptionID);
-    if (sub.status !== 'ACTIVE') {
-      return res.status(400).json({ error: `Subscription status is ${sub.status}, not ACTIVE` });
+    const session = await getCheckoutSession(session_id);
+    if (session.payment_status === 'paid' || session.status === 'complete') {
+      const subscription = session.subscription; // expanded object
+      setUserPlan(req.session.userId, {
+        planTier: 'pro',
+        stripeCustomerId: session.customer,
+        stripeSubscriptionId: subscription?.id || session.subscription,
+        stripeStatus: subscription?.status || 'active',
+      });
+      restartTenant(getUserById(req.session.userId));
     }
-
-    setUserPlan(req.session.userId, {
-      planTier: 'pro',
-      paypalSubscriptionId: subscriptionID,
-      paypalStatus: sub.status,
-    });
-
-    const user = getUserById(req.session.userId);
-    restartTenant(user);
-
-    res.json({ ok: true });
   } catch (err) {
-    console.error('[billing] confirm failed:', err.message);
-    res.status(500).json({ error: 'Failed to confirm subscription' });
+    console.error('[billing] failed to confirm checkout session:', err.message);
+    // fall through — webhook will reconcile even if this lookup failed
   }
+
+  res.redirect('/dashboard');
 });
 
 billingRouter.post('/billing/cancel', requireLogin, async (req, res) => {
   const user = getUserById(req.session.userId);
-  if (!user.paypal_subscription_id) return res.redirect('/dashboard');
+  if (!user.stripe_subscription_id) return res.redirect('/dashboard');
 
   try {
-    await cancelSubscription(user.paypal_subscription_id, 'Cancelled from dashboard');
+    await cancelSubscription(user.stripe_subscription_id);
   } catch (err) {
     console.error('[billing] cancel failed:', err.message);
     // fall through and downgrade locally anyway — webhook will reconcile
   }
 
-  setUserPlan(user.id, { planTier: 'free', paypalSubscriptionId: user.paypal_subscription_id, paypalStatus: 'CANCELLED' });
+  setUserPlan(user.id, {
+    planTier: 'free',
+    stripeCustomerId: user.stripe_customer_id,
+    stripeSubscriptionId: user.stripe_subscription_id,
+    stripeStatus: 'canceled',
+  });
   restartTenant(getUserById(user.id));
 
   res.redirect('/dashboard');

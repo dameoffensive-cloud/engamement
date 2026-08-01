@@ -39,9 +39,11 @@ authRouter.get('/auth/twitch/callback', async (req, res) => {
 
     req.session.userId = user.id;
 
-    // If they already have a Discord channel configured (returning user),
-    // start monitoring right away.
-    if (user.discord_channel_id) startTenant(user);
+    // Monitoring starts as soon as they've logged in — even on Free tier,
+    // with no Discord channel configured, since Free just posts back into
+    // their own Twitch chat. Discord posting (Pro) is gated separately
+    // inside tenantManager's handleSpike.
+    startTenant(user);
 
     res.redirect('/dashboard');
   } catch (err) {
