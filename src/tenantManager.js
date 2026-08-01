@@ -5,6 +5,7 @@ import { sendChatMessage } from './twitch/chatSender.js';
 import { primeToken } from './twitch/tenantAuth.js';
 import { getActiveUsers, getUsage, incrementUsage } from './db.js';
 import { config } from './config.js';
+import { DEFAULT_CHAT_TEMPLATE, renderTemplate } from './messageTemplates.js';
 
 const EVENT_KIND_BY_SUB_TYPE = {
   'channel.chat.message': 'message',
@@ -111,7 +112,8 @@ async function handleSpike(userId, spikeInfo) {
   // Free tier (and everyone above it): post the clip into the streamer's
   // own Twitch chat, as them.
   try {
-    await sendChatMessage(user, `🔥 Chat's popping off! Clip: ${clip.url}`);
+    const chatMessage = renderTemplate(user.chat_message_template || DEFAULT_CHAT_TEMPLATE, { clipUrl: clip.url });
+    await sendChatMessage(user, chatMessage);
   } catch (err) {
     console.error(`[tenantManager] failed to send Twitch chat message for user ${user.id}:`, err.message);
   }
@@ -119,7 +121,10 @@ async function handleSpike(userId, spikeInfo) {
   // Pro tier and above: also post to Discord, if they've configured a channel.
   if (isPro && user.discord_channel_id) {
     try {
-      await discordBotRef.postClip(user.discord_channel_id, clip, { autoPost: !!user.auto_post });
+      await discordBotRef.postClip(user.discord_channel_id, clip, {
+        autoPost: !!user.auto_post,
+        messageTemplate: user.discord_message_template,
+      });
     } catch (err) {
       console.error(`[tenantManager] failed to post clip to Discord for user ${user.id}:`, err.message);
     }

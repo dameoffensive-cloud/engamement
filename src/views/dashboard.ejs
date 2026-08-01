@@ -4,85 +4,96 @@
   <meta charset="UTF-8" />
   <title>GrowLive Dashboard</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <style>
-    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 20px; color: #1a1a1a; }
-    h1 { font-size: 1.5rem; }
-    .card { border: 1px solid #e2e2e2; border-radius: 8px; padding: 20px; margin-bottom: 20px; }
-    .badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 0.8rem; font-weight: 600; }
-    .badge.free { background: #eee; color: #444; }
-    .badge.pro { background: #ecfdf5; color: #059669; }
-    label { display: block; margin-top: 12px; font-weight: 600; font-size: 0.9rem; }
-    input[type=text] { width: 100%; padding: 8px; margin-top: 4px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
-    select { padding: 8px; margin-top: 4px; }
-    .btn { display: inline-block; margin-top: 16px; padding: 10px 18px; background: #9146ff; color: #fff;
-           text-decoration: none; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; }
-    .btn.secondary { background: #eee; color: #333; }
-    .muted { color: #777; font-size: 0.9rem; }
-    form { margin: 0; }
-  </style>
+  <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <h1>Hey, <%= user.twitch_login %> 👋</h1>
+  <div class="page">
 
-  <div class="card">
-    <span class="badge <%= isPro ? 'pro' : 'free' %>"><%= isPro ? 'PRO' : 'FREE' %></span>
-    <p class="muted">
-      <% if (isPro) { %>
-        Unlimited clips this month.
+    <div class="nav">
+      <span class="nav-brand"><span class="dot"></span> GrowLive</span>
+      <div class="nav-right">
+        <span class="badge <%= isPro ? 'pro' : 'free' %>"><%= isPro ? '★ Pro' : 'Free' %></span>
+        <span class="muted" style="margin:0;"><%= user.twitch_login %></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3><span class="card-icon">📊</span> Your plan</h3>
+      <p class="muted">
+        <% if (isPro) { %>
+          Unlimited clips this month — thanks for being on Pro.
+        <% } else { %>
+          <strong><%= usage %></strong> / <%= freeCap %> clips used this month.
+        <% } %>
+      </p>
+
+      <% if (!isPro) { %>
+        <a class="btn" href="/billing/subscribe">Upgrade to Pro — $7/mo</a>
       <% } else { %>
-        <%= usage %> / <%= freeCap %> clips used this month.
+        <form method="POST" action="/billing/cancel" onsubmit="return confirm('Cancel your Pro subscription?');">
+          <button class="btn secondary" type="submit">Cancel subscription</button>
+        </form>
       <% } %>
-    </p>
+    </div>
 
-    <% if (!isPro) { %>
-      <a class="btn" href="/billing/subscribe">Upgrade to Pro — $7/mo</a>
-    <% } else { %>
-      <form method="POST" action="/billing/cancel" onsubmit="return confirm('Cancel your Pro subscription?');">
-        <button class="btn secondary" type="submit">Cancel subscription</button>
-      </form>
-    <% } %>
-  </div>
-
-  <div class="card">
-    <h3>Twitch chat notifications</h3>
-    <p class="muted">Already on. When chat spikes, GrowLive posts the clip (or a timestamp link) right into your own Twitch chat — no setup needed, included on every plan.</p>
-  </div>
-
-  <div class="card">
-    <h3>Discord <% if (!isPro) { %><span class="muted">(Pro feature)</span><% } %></h3>
-    <p class="muted">
-      <% if (isPro) { %>
-        Invite the bot to your server, then paste the channel ID it should post clips to.
-      <% } else { %>
-        Upgrade to Pro to also have clips posted straight into a Discord channel, not just your Twitch chat.
-      <% } %>
-    </p>
-    <% if (discordInviteUrl) { %>
-      <p><a href="<%= discordInviteUrl %>" target="_blank" rel="noopener">Invite GrowLive to your Discord server</a></p>
-    <% } %>
-
+    <!-- One form spans both cards below so a save never accidentally blanks
+         out settings from the other card that weren't shown in this submit. -->
     <form method="POST" action="/settings">
-      <label for="discordChannelId">Discord channel ID</label>
-      <input type="text" id="discordChannelId" name="discordChannelId" value="<%= user.discord_channel_id || '' %>" placeholder="e.g. 123456789012345678" />
 
-      <label for="sensitivity">Spike sensitivity <% if (!isPro) { %><span class="muted">(Pro only — locked to Medium)</span><% } %></label>
-      <select id="sensitivity" name="sensitivity" <%= isPro ? '' : 'disabled' %>>
-        <option value="low" <%= user.sensitivity === 'low' ? 'selected' : '' %>>Low — big moments only</option>
-        <option value="medium" <%= user.sensitivity === 'medium' ? 'selected' : '' %>>Medium</option>
-        <option value="high" <%= user.sensitivity === 'high' ? 'selected' : '' %>>High — catches smaller spikes</option>
-      </select>
+      <div class="card">
+        <h3><span class="card-icon">💬</span> Twitch chat notifications <span class="badge muted-pill">Always on</span></h3>
+        <p class="muted">When chat spikes, GrowLive posts a message into your own Twitch chat — no setup needed, included on every plan.</p>
 
-      <label>
-        <input type="checkbox" name="autoPost" <%= user.auto_post ? 'checked' : '' %> />
-        Auto-post clips immediately (uncheck to require mod approval via reactions)
-      </label>
+        <label for="chatMessageTemplate">Message text</label>
+        <textarea id="chatMessageTemplate" name="chatMessageTemplate" rows="2" maxlength="300" placeholder="<%= defaultChatTemplate %>"><%= user.chat_message_template || '' %></textarea>
+        <p class="hint">Use <code>{clip_url}</code> anywhere you want the clip link inserted. Leave blank to use the default: "<%= defaultChatTemplate %>"</p>
+      </div>
 
-      <button class="btn" type="submit">Save settings</button>
+      <div class="card">
+        <h3><span class="card-icon">🎮</span> Discord <% if (!isPro) { %><span class="badge muted-pill">Pro feature</span><% } %></h3>
+        <p class="muted">
+          <% if (isPro) { %>
+            Invite the bot to your server, then paste the channel ID it should post clips to.
+          <% } else { %>
+            Upgrade to Pro to also have clips posted straight into a Discord channel, not just your Twitch chat.
+          <% } %>
+        </p>
+        <% if (discordInviteUrl) { %>
+          <p class="muted"><a href="<%= discordInviteUrl %>" target="_blank" rel="noopener">Invite GrowLive to your Discord server →</a></p>
+        <% } %>
+
+        <label for="discordChannelId">Discord channel ID</label>
+        <input type="text" id="discordChannelId" name="discordChannelId" value="<%= user.discord_channel_id || '' %>" placeholder="e.g. 123456789012345678" />
+
+        <label for="discordMessageTemplate">Discord message text <% if (!isPro) { %><span class="muted">(used once you're on Pro)</span><% } %></label>
+        <textarea id="discordMessageTemplate" name="discordMessageTemplate" rows="2" maxlength="300" placeholder="<%= defaultDiscordTemplate %>"><%= user.discord_message_template || '' %></textarea>
+        <p class="hint">Shown as the embed description — <code>{clip_url}</code> works here too, though the clip is already linked via the embed title. Leave blank to use the default: "<%= defaultDiscordTemplate %>"</p>
+
+        <hr class="divider" />
+
+        <label for="sensitivity">Spike sensitivity <% if (!isPro) { %><span class="muted">(Pro only — locked to Medium)</span><% } %></label>
+        <select id="sensitivity" name="sensitivity" <%= isPro ? '' : 'disabled' %>>
+          <option value="low" <%= user.sensitivity === 'low' ? 'selected' : '' %>>Low — big moments only</option>
+          <option value="medium" <%= user.sensitivity === 'medium' ? 'selected' : '' %>>Medium</option>
+          <option value="high" <%= user.sensitivity === 'high' ? 'selected' : '' %>>High — catches smaller spikes</option>
+        </select>
+
+        <div class="checkbox-row">
+          <input type="checkbox" id="autoPost" name="autoPost" <%= user.auto_post ? 'checked' : '' %> />
+          <label for="autoPost">Auto-post clips immediately (uncheck to require mod approval via reactions)</label>
+        </div>
+
+        <button class="btn block" type="submit" style="margin-top:24px;">Save settings</button>
+      </div>
+
     </form>
-  </div>
 
-  <form method="POST" action="/logout">
-    <button class="btn secondary" type="submit">Log out</button>
-  </form>
+    <div class="footer-actions">
+      <form method="POST" action="/logout">
+        <button class="btn secondary" type="submit">Log out</button>
+      </form>
+    </div>
+
+  </div>
 </body>
 </html>

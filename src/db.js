@@ -47,6 +47,23 @@ CREATE TABLE IF NOT EXISTS stripe_events (
 );
 `);
 
+// --- Migrations ----------------------------------------------------------
+// CREATE TABLE IF NOT EXISTS above only applies to a brand-new database —
+// it's a no-op against a users table that already exists (which is now the
+// normal case, since we have a persistent Disk). Any column added after
+// initial launch needs an explicit ALTER TABLE here, guarded so it's safe
+// to run on every boot.
+function addColumnIfMissing(table, columnName, columnDef) {
+  const existingColumns = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+  if (!existingColumns.includes(columnName)) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${columnDef}`);
+    console.log(`[db] migration: added ${table}.${columnName}`);
+  }
+}
+
+addColumnIfMissing('users', 'chat_message_template', 'chat_message_template TEXT');
+addColumnIfMissing('users', 'discord_message_template', 'discord_message_template TEXT');
+
 // --- Users -----------------------------------------------------------
 
 export function upsertUserFromTwitch({ twitchUserId, twitchLogin, accessToken, refreshToken }) {
@@ -82,10 +99,10 @@ export function updateUserTokens(id, { accessToken, refreshToken }) {
   ).run(accessToken, refreshToken, id);
 }
 
-export function updateUserSettings(id, { discordChannelId, sensitivity, autoPost }) {
+export function updateUserSettings(id, { discordChannelId, sensitivity, autoPost, chatMessageTemplate, discordMessageTemplate }) {
   db.prepare(
-    `UPDATE users SET discord_channel_id = ?, sensitivity = ?, auto_post = ?, updated_at = datetime('now') WHERE id = ?`
-  ).run(discordChannelId, sensitivity, autoPost ? 1 : 0, id);
+    `UPDATE users SET discord_channel_id = ?, sensitivity = ?, auto_post = ?, chat_message_template = ?, discord_message_template = ?, updated_at = datetime('now') WHERE id = ?`
+  ).run(discordChannelId, sensitivity, autoPost ? 1 : 0, chatMessageTemplate || null, discordMessageTemplate || null, id);
 }
 
 export function setUserPlan(id, { planTier, stripeCustomerId, stripeSubscriptionId, stripeStatus }) {

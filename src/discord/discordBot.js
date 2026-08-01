@@ -1,5 +1,6 @@
 import { Client, GatewayIntentBits, EmbedBuilder, Events } from 'discord.js';
 import { config } from '../config.js';
+import { DEFAULT_DISCORD_TEMPLATE, renderTemplate } from '../messageTemplates.js';
 
 const APPROVE_EMOJI = '✅';
 const REJECT_EMOJI = '❌';
@@ -30,16 +31,16 @@ export class DiscordBot {
     await this.ready;
   }
 
-  buildEmbed(clip, { pendingApproval = false } = {}) {
+  buildEmbed(clip, { pendingApproval = false, messageTemplate } = {}) {
+    const description = pendingApproval
+      ? `A chat spike was detected — react ${APPROVE_EMOJI} to post this clip, or ${REJECT_EMOJI} to discard it.`
+      : renderTemplate(messageTemplate || DEFAULT_DISCORD_TEMPLATE, { clipUrl: clip.url });
+
     const embed = new EmbedBuilder()
       .setTitle(clip.title || 'New clip! 🔥')
       .setURL(clip.url)
       .setColor(pendingApproval ? 0xf1c40f : 0x9146ff)
-      .setDescription(
-        pendingApproval
-          ? `A chat spike was detected — react ${APPROVE_EMOJI} to post this clip, or ${REJECT_EMOJI} to discard it.`
-          : `Chat popped off — here's the clip.`
-      );
+      .setDescription(description);
 
     if (clip.thumbnailUrl) embed.setImage(clip.thumbnailUrl);
 
@@ -51,7 +52,7 @@ export class DiscordBot {
     return embed;
   }
 
-  async postClip(channelId, clip, { autoPost = true } = {}) {
+  async postClip(channelId, clip, { autoPost = true, messageTemplate } = {}) {
     if (!this.client.isReady()) {
       console.warn('[discordBot] client not ready, dropping clip post');
       return;
@@ -64,7 +65,7 @@ export class DiscordBot {
     }
 
     if (autoPost) {
-      await channel.send({ embeds: [this.buildEmbed(clip, { pendingApproval: false })] });
+      await channel.send({ embeds: [this.buildEmbed(clip, { pendingApproval: false, messageTemplate })] });
       return;
     }
 

@@ -18,6 +18,7 @@ async function main() {
 
   app.set('view engine', 'ejs');
   app.set('views', path.join(__dirname, 'views'));
+  app.use(express.static(path.join(__dirname, 'public')));
 
   // Stripe's webhook signature check needs the raw, unparsed request body,
   // so this has to be mounted (and matched) BEFORE the general
