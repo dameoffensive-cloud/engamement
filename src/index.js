@@ -43,7 +43,7 @@ async function main() {
 
   app.get('/', (req, res) => {
     if (req.session?.userId) return res.redirect('/dashboard');
-    res.render('landing', { freeCap: config.plan.freeClipMonthlyCap, prices: config.plan.prices });
+    res.render('landing', { freeCap: config.plan.freeClipMonthlyCap, prices: config.plan.prices, baseUrl: config.baseUrl });
   });
 
   app.use(authRouter);

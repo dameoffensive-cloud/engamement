@@ -38,6 +38,10 @@ a {
   padding: 0 20px 64px;
 }
 
+.page.page-wide {
+  max-width: 1040px;
+}
+
 /* ---------- Top nav ---------- */
 
 .nav {
@@ -67,6 +71,13 @@ a {
   display: inline-block;
 }
 
+.nav-logo {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  object-fit: cover;
+}
+
 .nav-right {
   display: flex;
   align-items: center;
@@ -90,6 +101,25 @@ a {
   line-height: 1.6;
   color: var(--ink-soft);
   max-width: 540px;
+}
+
+.hero-split {
+  display: flex;
+  align-items: center;
+  gap: 40px;
+}
+
+.hero-image {
+  flex: 1;
+  max-width: 480px;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius);
+}
+
+@media (max-width: 760px) {
+  .hero-split { flex-direction: column; }
+  .hero-image { max-width: 100%; order: -1; }
 }
 
 /* ---------- Cards ---------- */

@@ -4,13 +4,14 @@
   <meta charset="UTF-8" />
   <title>GrowLive Dashboard<%= typeof pageTitle !== 'undefined' && pageTitle ? ' — ' + pageTitle : '' %></title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" type="image/png" href="/logo.png" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <div class="page">
 
     <div class="nav">
-      <a class="nav-brand" href="/dashboard"><span class="dot"></span> GrowLive</a>
+      <a class="nav-brand" href="/dashboard"><img src="/logo.png" alt="" class="nav-logo" /> GrowLive</a>
       <div class="nav-right">
         <span class="badge <%= isUltra ? 'pro' : (isPro ? 'pro' : 'free') %>"><%= isUltra ? '★ Ultra' : (isPro ? '★ Pro' : 'Free') %></span>
         <span class="muted" style="margin:0;"><%= user.twitch_login %></span>
