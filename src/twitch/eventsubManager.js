@@ -95,10 +95,19 @@ export function connectTenantEventSub(user, { onEvent, onReady, onFatalError }) 
   }
 
   async function createSubscription(user, { type, version }, sessionId) {
-    const condition =
-      type === 'channel.chat.message'
-        ? { broadcaster_user_id: user.twitch_user_id, user_id: user.twitch_user_id }
-        : { broadcaster_user_id: user.twitch_user_id };
+    // Each EventSub type has its own required condition shape — this isn't
+    // uniform across types. channel.raid in particular does NOT accept
+    // broadcaster_user_id; it requires to_broadcaster_user_id (fires when
+    // this channel gets raided) or from_broadcaster_user_id (fires when
+    // this channel raids someone else). We want incoming raids.
+    let condition;
+    if (type === 'channel.chat.message') {
+      condition = { broadcaster_user_id: user.twitch_user_id, user_id: user.twitch_user_id };
+    } else if (type === 'channel.raid') {
+      condition = { to_broadcaster_user_id: user.twitch_user_id };
+    } else {
+      condition = { broadcaster_user_id: user.twitch_user_id };
+    }
 
     const res = await fetch(HELIX_SUBSCRIPTIONS_URL, {
       method: 'POST',

@@ -18,8 +18,20 @@ export const config = {
     // clips:edit lets us create clips on the user's behalf.
     // user:write:chat lets us post the "chat's popping off, here's the clip"
     // message into their own Twitch chat as them (Free tier feature).
+    // user:read:chat, channel:read:subscriptions, and bits:read are needed
+    // to RECEIVE the channel.chat.message / channel.subscribe / channel.cheer
+    // EventSub events in the first place — without these the subscriptions
+    // are created successfully but Twitch rejects them with 403 "subscription
+    // missing proper authorization".
     // user:read:email is just to give them a friendly account identifier.
-    scopes: ['clips:edit', 'user:write:chat', 'user:read:email'],
+    scopes: [
+      'clips:edit',
+      'user:write:chat',
+      'user:read:chat',
+      'channel:read:subscriptions',
+      'bits:read',
+      'user:read:email',
+    ],
   },
 
   discord: {
