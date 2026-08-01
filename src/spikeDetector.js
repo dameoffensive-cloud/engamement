@@ -27,6 +27,17 @@ export class SpikeDetector {
     this.preset = SENSITIVITY_PRESETS[sensitivityKey] || this.preset;
   }
 
+  /** For debug logging — a snapshot of where things stand right now. */
+  getDebugSnapshot() {
+    const totalWeight = this.events.reduce((sum, e) => sum + e.weight, 0);
+    return {
+      weightInWindow: totalWeight,
+      minRequired: this.preset.minMessagesInWindow,
+      velocity: this._currentVelocity(),
+      baseline: this.baselineVelocity,
+    };
+  }
+
   record(eventKind) {
     const weight = EVENT_WEIGHTS[eventKind] ?? 1;
     const now = Date.now();

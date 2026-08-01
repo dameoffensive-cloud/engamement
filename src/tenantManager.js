@@ -48,7 +48,15 @@ export function startTenant(user) {
     onReady: () => console.log(`[tenantManager] monitoring live for user ${user.id} (${user.twitch_login})`),
     onEvent: (subType, event) => {
       const kind = EVENT_KIND_BY_SUB_TYPE[subType];
-      if (kind) detector.record(kind);
+      if (!kind) return;
+      detector.record(kind);
+      // Temporary debug line so we can see events actually arriving and how
+      // close the detector is to firing — remove once spike detection is
+      // confirmed working end to end.
+      const snap = detector.getDebugSnapshot();
+      console.log(
+        `[tenantManager] event=${kind} user=${user.id} window=${snap.weightInWindow}/${snap.minRequired} velocity=${snap.velocity.toFixed(2)} baseline=${snap.baseline.toFixed(2)}`
+      );
     },
     onFatalError: (err) => {
       console.error(`[tenantManager] fatal EventSub error for user ${user.id}:`, err.message);
