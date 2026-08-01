@@ -69,13 +69,35 @@ src/
 ├── routes/
 │   ├── auth.js               /auth/twitch, /auth/twitch/callback, /logout
 │   ├── youtubeAuth.js         /auth/youtube, /auth/youtube/callback, /auth/youtube/unlink (Ultra-gated)
-│   ├── dashboard.js           /dashboard, /settings, /settings/discord-channels/{add,remove}
+│   ├── dashboard.js           /dashboard (+ /twitch, /discord, /youtube, /clips subpages, each with its own GET + POST)
 │   ├── billing.js             /billing/subscribe?plan=, /billing/success, /billing/cancel
 │   └── webhooks.js            /webhooks/stripe
 ├── public/
 │   └── styles.css            shared stylesheet for all views
-└── views/                    landing.ejs, dashboard.ejs
+└── views/
+    ├── landing.ejs
+    ├── partials/              dashboardHead.ejs, dashboardNav.ejs, dashboardFoot.ejs — shared shell + tab nav
+    └── dashboard/             overview.ejs, twitch.ejs, discord.ejs, youtube.ejs, clips.ejs — one page per settings area
 ```
+
+### Dashboard is multiple pages, not one long form
+
+Originally this was a single `/dashboard` page with every setting stacked on
+it. It's now split so each platform/area has its own page and its own save
+button, sharing a tab strip (`views/partials/dashboardNav.ejs`):
+
+- `/dashboard` — plan status, upgrade/cancel, GrowLive Discovery opt-in
+- `/dashboard/twitch` — chat message template, spike sensitivity
+- `/dashboard/discord` — Discord message template, auto-post toggle, channel list
+- `/dashboard/youtube` — YouTube connect/unlink (Ultra)
+- `/dashboard/clips` — clip history with per-clip content-type tagging
+
+Each page posts to its own route (`POST /dashboard/twitch`, `POST
+/dashboard/discord`, etc.) and only updates the columns that page owns —
+`db.js` has `updateTwitchSettings`/`updateDiscordSettings`/
+`updateDiscoverySettings` instead of one combined `updateUserSettings`,
+specifically so saving one page can't blank out settings that live on a
+different page.
 
 ## Setup
 

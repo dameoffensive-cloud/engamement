@@ -1,0 +1,55 @@
+<%- include('../partials/dashboardHead', { active: 'twitch', pageTitle: 'Twitch' }) %>
+
+    <form method="POST" action="/dashboard/twitch">
+
+      <div class="card">
+        <h3><span class="card-icon">💬</span> Twitch chat notifications <span class="badge muted-pill">Always on</span></h3>
+        <p class="muted">When chat spikes, GrowLive posts a message into your own Twitch chat — no setup needed, included on every plan.</p>
+
+        <label for="chatMessageTemplate">Message text</label>
+        <textarea id="chatMessageTemplate" name="chatMessageTemplate" rows="2" maxlength="300" placeholder="<%= defaultChatTemplate %>"><%= user.chat_message_template || '' %></textarea>
+        <p class="hint">Use <code>{clip_url}</code> anywhere you want the clip link inserted. Leave blank to use the default: "<%= defaultChatTemplate %>"</p>
+      </div>
+
+      <div class="card">
+        <h3><span class="card-icon">🎯</span> Spike sensitivity <% if (!isPro) { %><span class="badge muted-pill">Pro+ feature</span><% } %></h3>
+
+        <label for="sensitivity">Preset <% if (!isPro) { %><span class="muted">(Pro+ only — locked to Medium)</span><% } %></label>
+        <select id="sensitivity" name="sensitivity" <%= isPro ? '' : 'disabled' %>>
+          <option value="low" <%= user.sensitivity === 'low' ? 'selected' : '' %>>Low — needs <%= sensitivityPresets.low.minMessagesInWindow %>+ messages in <%= windowSeconds %>s, at <%= sensitivityPresets.low.velocityMultiplier %>x your normal pace</option>
+          <option value="medium" <%= user.sensitivity === 'medium' ? 'selected' : '' %>>Medium — needs <%= sensitivityPresets.medium.minMessagesInWindow %>+ messages in <%= windowSeconds %>s, at <%= sensitivityPresets.medium.velocityMultiplier %>x your normal pace</option>
+          <option value="high" <%= user.sensitivity === 'high' ? 'selected' : '' %>>High — needs <%= sensitivityPresets.high.minMessagesInWindow %>+ messages in <%= windowSeconds %>s, at <%= sensitivityPresets.high.velocityMultiplier %>x your normal pace</option>
+        </select>
+        <p class="hint">
+          This isn't about follower count — it compares your chat's current pace to <em>your own</em> recent normal, so it adapts as your channel grows.
+          But each level also has a flat minimum message count before it'll ever fire: if your chat rarely hits that many messages even when people
+          are hyped, try <strong>High</strong>. Very active, always-busy chats should try <strong>Low</strong> instead, so it isn't firing every few
+          minutes just because baseline volume is already high.
+        </p>
+
+        <% if (isPro) { %>
+          <hr class="divider" />
+          <div class="checkbox-row">
+            <input type="checkbox" id="sensitivityModeCustom" name="sensitivityMode" value="custom" <%= user.sensitivity_mode === 'custom' ? 'checked' : '' %> />
+            <label for="sensitivityModeCustom">Use advanced custom sensitivity instead of the preset above (for when none of the presets fit your chat)</label>
+          </div>
+
+          <label for="customVelocityMultiplier">Velocity multiplier</label>
+          <input type="text" id="customVelocityMultiplier" name="customVelocityMultiplier" value="<%= user.custom_velocity_multiplier ?? '' %>" placeholder="e.g. 2.5" />
+          <p class="hint">How many times faster than your normal pace chat needs to be moving. Lower = triggers more easily. Typical range: 1.5–5.</p>
+
+          <label for="customMinMessages">Minimum messages in <%= windowSeconds %>s</label>
+          <input type="text" id="customMinMessages" name="customMinMessages" value="<%= user.custom_min_messages ?? '' %>" placeholder="e.g. 15" />
+          <p class="hint">A hard floor — chat must hit at least this many weighted messages in the window no matter how fast the multiplier is cleared. Lower this if your chat is small.</p>
+
+          <label for="customCooldownSeconds">Cooldown between clips (seconds)</label>
+          <input type="text" id="customCooldownSeconds" name="customCooldownSeconds" value="<%= user.custom_cooldown_seconds ?? '' %>" placeholder="e.g. 180" />
+          <p class="hint">Minimum time after one clip before another can fire, so one long hype moment doesn't generate a dozen clips back to back.</p>
+        <% } %>
+
+        <button class="btn block" type="submit" style="margin-top:24px;">Save settings</button>
+      </div>
+
+    </form>
+
+<%- include('../partials/dashboardFoot') %>

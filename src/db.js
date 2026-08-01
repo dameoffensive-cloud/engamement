@@ -140,27 +140,19 @@ export function updateUserTokens(id, { accessToken, refreshToken }) {
   ).run(accessToken, refreshToken, id);
 }
 
-export function updateUserSettings(
+// Split into one function per settings page (Twitch / Discord / Discovery)
+// instead of one big update touching every column — the dashboard is now
+// multiple pages, and a page should never be able to blank out settings
+// that live on a different page and weren't in its submitted form.
+
+export function updateTwitchSettings(
   id,
-  {
-    sensitivity,
-    autoPost,
-    chatMessageTemplate,
-    discordMessageTemplate,
-    discoveryOptIn,
-    sensitivityMode,
-    customVelocityMultiplier,
-    customMinMessages,
-    customCooldownSeconds,
-  }
+  { sensitivity, chatMessageTemplate, sensitivityMode, customVelocityMultiplier, customMinMessages, customCooldownSeconds }
 ) {
   db.prepare(
     `UPDATE users SET
        sensitivity = ?,
-       auto_post = ?,
        chat_message_template = ?,
-       discord_message_template = ?,
-       discovery_opt_in = ?,
        sensitivity_mode = ?,
        custom_velocity_multiplier = ?,
        custom_min_messages = ?,
@@ -169,16 +161,25 @@ export function updateUserSettings(
      WHERE id = ?`
   ).run(
     sensitivity,
-    autoPost ? 1 : 0,
     chatMessageTemplate || null,
-    discordMessageTemplate || null,
-    discoveryOptIn ? 1 : 0,
     sensitivityMode || 'preset',
     customVelocityMultiplier ?? null,
     customMinMessages ?? null,
     customCooldownSeconds ?? null,
     id
   );
+}
+
+export function updateDiscordSettings(id, { autoPost, discordMessageTemplate }) {
+  db.prepare(
+    `UPDATE users SET auto_post = ?, discord_message_template = ?, updated_at = datetime('now') WHERE id = ?`
+  ).run(autoPost ? 1 : 0, discordMessageTemplate || null, id);
+}
+
+export function updateDiscoverySettings(id, { discoveryOptIn }) {
+  db.prepare(
+    `UPDATE users SET discovery_opt_in = ?, updated_at = datetime('now') WHERE id = ?`
+  ).run(discoveryOptIn ? 1 : 0, id);
 }
 
 export function setUserPlan(id, { planTier, stripeCustomerId, stripeSubscriptionId, stripeStatus }) {

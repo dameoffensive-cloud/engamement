@@ -1,0 +1,32 @@
+<%- include('../partials/dashboardHead', { active: 'clips', pageTitle: 'Clip history' }) %>
+
+    <div class="card">
+      <h3><span class="card-icon">🎬</span> Clip history</h3>
+      <p class="muted">Your most recent clips. Tag each one with what you'd want to make from it later — this is just for your own planning, nothing posts anywhere from a tag.</p>
+
+      <% if (recentClips.length === 0) { %>
+        <p class="muted">No clips yet — once chat spikes, they'll show up here.</p>
+      <% } else { %>
+        <% recentClips.forEach(function(clip) { %>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid var(--border); flex-wrap:wrap;">
+            <div style="flex:1; min-width:200px;">
+              <a href="<%= clip.url %>" target="_blank" rel="noopener"><%= clip.title || clip.url %></a>
+              <div class="hint" style="margin:0;">
+                <span class="badge muted-pill"><%= clip.platform %></span>
+                <%= new Date(clip.created_at).toLocaleString() %>
+              </div>
+            </div>
+            <form method="POST" action="/dashboard/clips/<%= clip.id %>/content-type" style="display:flex; align-items:center; gap:6px;">
+              <select name="contentType" onchange="this.form.submit()">
+                <% contentTypes.forEach(function(type) { %>
+                  <option value="<%= type.value %>" <%= (clip.content_type || '') === type.value ? 'selected' : '' %>><%= type.label %></option>
+                <% }); %>
+              </select>
+              <noscript><button class="btn secondary" type="submit" style="padding:4px 10px; font-size:0.82rem;">Save</button></noscript>
+            </form>
+          </div>
+        <% }); %>
+      <% } %>
+    </div>
+
+<%- include('../partials/dashboardFoot') %>

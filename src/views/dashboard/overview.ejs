@@ -1,0 +1,44 @@
+<%- include('../partials/dashboardHead', { active: 'overview', pageTitle: 'Overview' }) %>
+
+    <div class="card">
+      <h3><span class="card-icon">📊</span> Your plan</h3>
+      <p class="muted">
+        <% if (isPro) { %>
+          Unlimited clips this month<% if (isUltra) { %> — Ultra, thanks for the support<% } %>.
+        <% } else { %>
+          <strong><%= usage %></strong> / <%= freeCap %> clips used this month.
+        <% } %>
+      </p>
+
+      <% if (!isPro) { %>
+        <a class="btn" href="/billing/subscribe?plan=pro">Upgrade to Pro — <%= prices.pro %></a>
+        <a class="btn secondary" href="/billing/subscribe?plan=ultra" style="margin-left:8px;">Upgrade to Ultra — <%= prices.ultra %></a>
+      <% } else if (!isUltra) { %>
+        <a class="btn" href="/billing/subscribe?plan=ultra">Upgrade to Ultra — <%= prices.ultra %></a>
+        <form method="POST" action="/billing/cancel" onsubmit="return confirm('Cancel your Pro subscription?');" style="display:inline-block; margin-left:8px;">
+          <button class="btn secondary" type="submit">Cancel subscription</button>
+        </form>
+      <% } else { %>
+        <form method="POST" action="/billing/cancel" onsubmit="return confirm('Cancel your Ultra subscription?');">
+          <button class="btn secondary" type="submit">Cancel subscription</button>
+        </form>
+      <% } %>
+    </div>
+
+    <div class="card">
+      <h3><span class="card-icon">🌍</span> GrowLive Discovery <span class="badge muted-pill">Any plan</span></h3>
+      <p class="muted">Opt in to also have your clips cross-posted to the GrowLive community Discord — extra visibility for your channel, alongside whatever else you've configured on the Twitch and Discord pages.</p>
+      <% if (!discoveryAvailable) { %>
+        <p class="hint">Not set up yet on this server.</p>
+      <% } else { %>
+        <form method="POST" action="/dashboard/discovery">
+          <div class="checkbox-row">
+            <input type="checkbox" id="discoveryOptIn" name="discoveryOptIn" <%= user.discovery_opt_in ? 'checked' : '' %> onchange="this.form.submit()" />
+            <label for="discoveryOptIn">Also post my clips to the GrowLive Discovery Discord</label>
+          </div>
+          <noscript><button class="btn secondary" type="submit" style="margin-top:14px;">Save</button></noscript>
+        </form>
+      <% } %>
+    </div>
+
+<%- include('../partials/dashboardFoot') %>

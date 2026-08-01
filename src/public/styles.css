@@ -301,3 +301,39 @@ textarea { resize: vertical; line-height: 1.5; }
 }
 
 form { margin: 0; }
+
+/* ---------- Dashboard sub-nav (tabs) ---------- */
+
+.subnav {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+.subnav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px;
+  border-radius: 9px 9px 0 0;
+  text-decoration: none;
+  color: var(--ink-soft);
+  font-weight: 600;
+  font-size: 0.88rem;
+  white-space: nowrap;
+  border-bottom: 2px solid transparent;
+  transform: translateY(1px);
+}
+
+.subnav a:hover {
+  color: var(--ink);
+  background: #f4f3f9;
+}
+
+.subnav a.active {
+  color: var(--purple-dark);
+  border-bottom-color: var(--purple);
+}

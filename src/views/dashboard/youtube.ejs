@@ -1,0 +1,19 @@
+<%- include('../partials/dashboardHead', { active: 'youtube', pageTitle: 'YouTube' }) %>
+
+    <div class="card">
+      <h3><span class="card-icon">📺</span> YouTube <% if (!isUltra) { %><span class="badge muted-pill">Ultra feature</span><% } %></h3>
+      <% if (!isUltra) { %>
+        <p class="muted">Ultra can monitor Twitch and YouTube at the same time if you multistream — whichever platform's chat actually spikes gets posted. Upgrade to Ultra to link your YouTube channel.</p>
+        <a class="btn" href="/billing/subscribe?plan=ultra">Upgrade to Ultra — <%= prices.ultra %></a>
+      <% } else if (user.youtube_connected) { %>
+        <p class="muted">Connected: YouTube channel <code><%= user.youtube_channel_id %></code>. GrowLive is watching for live broadcasts on this channel too.</p>
+        <form method="POST" action="/auth/youtube/unlink">
+          <button class="btn secondary" type="submit">Unlink YouTube</button>
+        </form>
+      <% } else { %>
+        <p class="muted">Not connected yet. YouTube has no API for creating real clips like Twitch does, so spikes on YouTube post a timestamped link into the moment instead of a trimmed clip.</p>
+        <a class="btn" href="/auth/youtube">Link YouTube account</a>
+      <% } %>
+    </div>
+
+<%- include('../partials/dashboardFoot') %>

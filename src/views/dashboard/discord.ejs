@@ -1,0 +1,61 @@
+<%- include('../partials/dashboardHead', { active: 'discord', pageTitle: 'Discord' }) %>
+
+    <div class="card">
+      <h3><span class="card-icon">🎮</span> Discord <% if (!isPro) { %><span class="badge muted-pill">Pro+ feature</span><% } %></h3>
+      <p class="muted">
+        <% if (isPro) { %>
+          Invite the bot to your server, then add the channel ID(s) it should post clips to
+          (<%= channelLimit === null ? 'unlimited on Ultra' : channelLimit + ' included on Pro' %>).
+        <% } else { %>
+          Upgrade to Pro to have clips posted straight into your own Discord channel(s), not just your Twitch chat.
+        <% } %>
+      </p>
+      <% if (discordInviteUrl) { %>
+        <p class="muted"><a href="<%= discordInviteUrl %>" target="_blank" rel="noopener">Invite GrowLive to your Discord server →</a></p>
+      <% } %>
+
+      <form method="POST" action="/dashboard/discord">
+        <label for="discordMessageTemplate">Discord message text <% if (!isPro) { %><span class="muted">(used once you're on Pro)</span><% } %></label>
+        <textarea id="discordMessageTemplate" name="discordMessageTemplate" rows="2" maxlength="300" placeholder="<%= defaultDiscordTemplate %>"><%= user.discord_message_template || '' %></textarea>
+        <p class="hint">Shown as the embed description — <code>{clip_url}</code> works here too, though the clip is already linked via the embed title. Leave blank to use the default: "<%= defaultDiscordTemplate %>"</p>
+
+        <div class="checkbox-row">
+          <input type="checkbox" id="autoPost" name="autoPost" <%= user.auto_post ? 'checked' : '' %> />
+          <label for="autoPost">Auto-post clips immediately (uncheck to require mod approval via reactions)</label>
+        </div>
+
+        <button class="btn block" type="submit" style="margin-top:24px;">Save settings</button>
+      </form>
+    </div>
+
+    <% if (isPro) { %>
+      <div class="card">
+        <h3><span class="card-icon">🔗</span> Your Discord channels</h3>
+        <% if (channelError) { %>
+          <p class="hint" style="color:#b45309;"><%= channelError %></p>
+        <% } %>
+        <% if (discordChannels.length === 0) { %>
+          <p class="muted">No channels added yet.</p>
+        <% } %>
+        <% discordChannels.forEach(function(channelId) { %>
+          <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--border);">
+            <span><%= channelId %></span>
+            <form method="POST" action="/dashboard/discord/channels/remove">
+              <input type="hidden" name="channelId" value="<%= channelId %>" />
+              <button class="btn secondary" type="submit" style="padding:4px 10px; font-size:0.82rem;">Remove</button>
+            </form>
+          </div>
+        <% }); %>
+
+        <% if (channelLimit === null || discordChannels.length < channelLimit) { %>
+          <form method="POST" action="/dashboard/discord/channels/add" style="margin-top:16px; display:flex; gap:8px;">
+            <input type="text" name="channelId" placeholder="Discord channel ID" style="flex:1;" />
+            <button class="btn" type="submit">Add</button>
+          </form>
+        <% } else { %>
+          <p class="hint">You've reached your plan's channel limit<% if (!isUltra) { %> — upgrade to Ultra for unlimited channels<% } %>.</p>
+        <% } %>
+      </div>
+    <% } %>
+
+<%- include('../partials/dashboardFoot') %>
