@@ -1,13 +1,29 @@
 import express from 'express';
 import crypto from 'node:crypto';
 import { buildAuthorizeUrl, exchangeCodeForToken, getUser } from '../twitch/oauth.js';
-import { upsertUserFromTwitch } from '../db.js';
+import { upsertUserFromTwitch, getUserById } from '../db.js';
 import { startTenant } from '../tenantManager.js';
 
 export const authRouter = express.Router();
 
+/**
+ * Guards against a session cookie pointing at a user row that no longer
+ * exists — e.g. if the database was reset (SQLite on Render's free tier has
+ * no persistent disk, so it's wiped on every redeploy) while someone still
+ * had a valid session cookie in their browser. Without this check, every
+ * route downstream would crash with "Cannot read properties of undefined"
+ * instead of just sending them back to log in again.
+ */
 export function requireLogin(req, res, next) {
   if (!req.session?.userId) return res.redirect('/');
+
+  const user = getUserById(req.session.userId);
+  if (!user) {
+    req.session = null;
+    return res.redirect('/');
+  }
+
+  req.user = user;
   next();
 }
 
