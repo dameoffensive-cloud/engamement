@@ -18,8 +18,9 @@ CREATE TABLE IF NOT EXISTS users (
   discord_channel_id TEXT,
 
   plan_tier TEXT NOT NULL DEFAULT 'free',       -- 'free' | 'pro'
-  paypal_subscription_id TEXT,
-  paypal_status TEXT,                            -- mirrors PayPal subscription status
+  stripe_customer_id TEXT,
+  stripe_subscription_id TEXT,
+  stripe_status TEXT,                            -- mirrors Stripe subscription status
 
   sensitivity TEXT NOT NULL DEFAULT 'medium',    -- 'low' | 'medium' | 'high' (pro-adjustable)
   auto_post INTEGER NOT NULL DEFAULT 1,          -- 1 = post immediately, 0 = mod approval required
@@ -37,7 +38,7 @@ CREATE TABLE IF NOT EXISTS clip_usage (
   FOREIGN KEY (user_id) REFERENCES users(id)
 );
 
-CREATE TABLE IF NOT EXISTS paypal_events (
+CREATE TABLE IF NOT EXISTS stripe_events (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   event_id TEXT UNIQUE,
   event_type TEXT,
@@ -87,14 +88,18 @@ export function updateUserSettings(id, { discordChannelId, sensitivity, autoPost
   ).run(discordChannelId, sensitivity, autoPost ? 1 : 0, id);
 }
 
-export function setUserPlan(id, { planTier, paypalSubscriptionId, paypalStatus }) {
+export function setUserPlan(id, { planTier, stripeCustomerId, stripeSubscriptionId, stripeStatus }) {
   db.prepare(
-    `UPDATE users SET plan_tier = ?, paypal_subscription_id = ?, paypal_status = ?, updated_at = datetime('now') WHERE id = ?`
-  ).run(planTier, paypalSubscriptionId, paypalStatus, id);
+    `UPDATE users SET plan_tier = ?, stripe_customer_id = ?, stripe_subscription_id = ?, stripe_status = ?, updated_at = datetime('now') WHERE id = ?`
+  ).run(planTier, stripeCustomerId, stripeSubscriptionId, stripeStatus, id);
 }
 
-export function getUserBySubscriptionId(subscriptionId) {
-  return db.prepare('SELECT * FROM users WHERE paypal_subscription_id = ?').get(subscriptionId);
+export function getUserByStripeSubscriptionId(subscriptionId) {
+  return db.prepare('SELECT * FROM users WHERE stripe_subscription_id = ?').get(subscriptionId);
+}
+
+export function getUserByStripeCustomerId(customerId) {
+  return db.prepare('SELECT * FROM users WHERE stripe_customer_id = ?').get(customerId);
 }
 
 // --- Clip usage --------------------------------------------------------
@@ -117,14 +122,14 @@ export function incrementUsage(userId) {
   ).run(userId, key);
 }
 
-// --- PayPal event idempotency -------------------------------------------
+// --- Stripe event idempotency -------------------------------------------
 
-export function hasProcessedPaypalEvent(eventId) {
-  return !!db.prepare('SELECT 1 FROM paypal_events WHERE event_id = ?').get(eventId);
+export function hasProcessedStripeEvent(eventId) {
+  return !!db.prepare('SELECT 1 FROM stripe_events WHERE event_id = ?').get(eventId);
 }
 
-export function recordPaypalEvent(eventId, eventType, rawPayload) {
+export function recordStripeEvent(eventId, eventType, rawPayload) {
   db.prepare(
-    'INSERT OR IGNORE INTO paypal_events (event_id, event_type, raw_payload) VALUES (?, ?, ?)'
+    'INSERT OR IGNORE INTO stripe_events (event_id, event_type, raw_payload) VALUES (?, ?, ?)'
   ).run(eventId, eventType, JSON.stringify(rawPayload));
 }

@@ -1,6 +1,7 @@
 import { SpikeDetector } from './spikeDetector.js';
 import { connectTenantEventSub } from './twitch/eventsubManager.js';
 import { createClipFor } from './twitch/clipCreator.js';
+import { sendChatMessage } from './twitch/chatSender.js';
 import { primeToken } from './twitch/tenantAuth.js';
 import { getActiveUsers, getUsage, incrementUsage } from './db.js';
 import { config } from './config.js';
@@ -27,12 +28,14 @@ export function startAllActiveTenants() {
   console.log(`[tenantManager] started ${users.length} active tenant(s)`);
 }
 
+/**
+ * Free tier only needs to post back into the streamer's own Twitch chat, so
+ * monitoring starts as soon as they've logged in — it does NOT require a
+ * Discord channel to be configured. Discord posting is a Pro-tier extra,
+ * gated inside handleSpike below.
+ */
 export function startTenant(user) {
   if (runningTenants.has(user.id)) return; // already running
-  if (!user.discord_channel_id) {
-    console.log(`[tenantManager] skipping user ${user.id} (${user.twitch_login}) — no Discord channel configured yet`);
-    return;
-  }
 
   primeToken(user);
 
@@ -88,11 +91,29 @@ async function handleSpike(userId, spikeInfo) {
     `[tenantManager] spike for user ${user.id}: velocity=${spikeInfo.velocity.toFixed(2)}/s baseline=${spikeInfo.baseline.toFixed(2)}/s`
   );
 
+  let clip;
   try {
-    const clip = await createClipFor(user);
+    clip = await createClipFor(user);
     incrementUsage(user.id);
-    await discordBotRef.postClip(user.discord_channel_id, clip, { autoPost: !!user.auto_post });
   } catch (err) {
-    console.error(`[tenantManager] failed to create/post clip for user ${user.id}:`, err.message);
+    console.error(`[tenantManager] failed to create clip for user ${user.id}:`, err.message);
+    return;
+  }
+
+  // Free tier (and everyone above it): post the clip into the streamer's
+  // own Twitch chat, as them.
+  try {
+    await sendChatMessage(user, `🔥 Chat's popping off! Clip: ${clip.url}`);
+  } catch (err) {
+    console.error(`[tenantManager] failed to send Twitch chat message for user ${user.id}:`, err.message);
+  }
+
+  // Pro tier and above: also post to Discord, if they've configured a channel.
+  if (isPro && user.discord_channel_id) {
+    try {
+      await discordBotRef.postClip(user.discord_channel_id, clip, { autoPost: !!user.auto_post });
+    } catch (err) {
+      console.error(`[tenantManager] failed to post clip to Discord for user ${user.id}:`, err.message);
+    }
   }
 }

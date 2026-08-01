@@ -19,11 +19,19 @@ async function main() {
   app.set('view engine', 'ejs');
   app.set('views', path.join(__dirname, 'views'));
 
+  // Stripe's webhook signature check needs the raw, unparsed request body,
+  // so this has to be mounted (and matched) BEFORE the general
+  // express.json() below — otherwise the JSON parser consumes the stream
+  // and hands the webhook route an already-parsed object instead of the
+  // exact bytes Stripe signed.
+  app.use('/webhooks/stripe', express.raw({ type: 'application/json' }));
+  app.use(webhooksRouter);
+
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));
   app.use(
     cookieSession({
-      name: 'clipbot_session',
+      name: 'growlive_session',
       secret: config.sessionSecret,
       maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
       httpOnly: true,
@@ -39,7 +47,6 @@ async function main() {
   app.use(authRouter);
   app.use(dashboardRouter);
   app.use(billingRouter);
-  app.use(webhooksRouter);
 
   app.get('/health', (req, res) => res.json({ ok: true }));
 

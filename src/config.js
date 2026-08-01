@@ -16,8 +16,10 @@ export const config = {
     clientSecret: required('TWITCH_CLIENT_SECRET'),
     redirectUri: `${process.env.BASE_URL || 'http://localhost:3000'}/auth/twitch/callback`,
     // clips:edit lets us create clips on the user's behalf.
+    // user:write:chat lets us post the "chat's popping off, here's the clip"
+    // message into their own Twitch chat as them (Free tier feature).
     // user:read:email is just to give them a friendly account identifier.
-    scopes: ['clips:edit', 'user:read:email'],
+    scopes: ['clips:edit', 'user:write:chat', 'user:read:email'],
   },
 
   discord: {
@@ -25,17 +27,11 @@ export const config = {
     inviteUrl: process.env.DISCORD_BOT_INVITE_URL || '',
   },
 
-  paypal: {
-    env: process.env.PAYPAL_ENV || 'sandbox',
-    clientId: process.env.PAYPAL_CLIENT_ID || '',
-    clientSecret: process.env.PAYPAL_CLIENT_SECRET || '',
-    planId: process.env.PAYPAL_PLAN_ID || '',
-    webhookId: process.env.PAYPAL_WEBHOOK_ID || '',
-    get apiBase() {
-      return this.env === 'live'
-        ? 'https://api-m.paypal.com'
-        : 'https://api-m.sandbox.paypal.com';
-    },
+  stripe: {
+    secretKey: process.env.STRIPE_SECRET_KEY || '',
+    publishableKey: process.env.STRIPE_PUBLISHABLE_KEY || '',
+    priceId: process.env.STRIPE_PRICE_ID || '',
+    webhookSecret: process.env.STRIPE_WEBHOOK_SECRET || '',
   },
 
   plan: {
