@@ -4,6 +4,7 @@ import { getUserById, updateUserSettings, getUsage } from '../db.js';
 import { restartTenant } from '../tenantManager.js';
 import { requireLogin } from './auth.js';
 import { DEFAULT_CHAT_TEMPLATE, DEFAULT_DISCORD_TEMPLATE, MAX_TEMPLATE_LENGTH } from '../messageTemplates.js';
+import { SENSITIVITY_PRESETS, WINDOW_SECONDS } from '../spikeDetector.js';
 
 export const dashboardRouter = express.Router();
 
@@ -19,6 +20,8 @@ dashboardRouter.get('/dashboard', requireLogin, (req, res) => {
     isPro: user.plan_tier === 'pro',
     defaultChatTemplate: DEFAULT_CHAT_TEMPLATE,
     defaultDiscordTemplate: DEFAULT_DISCORD_TEMPLATE,
+    sensitivityPresets: SENSITIVITY_PRESETS,
+    windowSeconds: WINDOW_SECONDS,
   });
 });
 

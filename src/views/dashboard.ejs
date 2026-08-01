@@ -73,10 +73,17 @@
 
         <label for="sensitivity">Spike sensitivity <% if (!isPro) { %><span class="muted">(Pro only — locked to Medium)</span><% } %></label>
         <select id="sensitivity" name="sensitivity" <%= isPro ? '' : 'disabled' %>>
-          <option value="low" <%= user.sensitivity === 'low' ? 'selected' : '' %>>Low — big moments only</option>
-          <option value="medium" <%= user.sensitivity === 'medium' ? 'selected' : '' %>>Medium</option>
-          <option value="high" <%= user.sensitivity === 'high' ? 'selected' : '' %>>High — catches smaller spikes</option>
+          <option value="low" <%= user.sensitivity === 'low' ? 'selected' : '' %>>Low — needs <%= sensitivityPresets.low.minMessagesInWindow %>+ messages in <%= windowSeconds %>s, at <%= sensitivityPresets.low.velocityMultiplier %>x your normal pace</option>
+          <option value="medium" <%= user.sensitivity === 'medium' ? 'selected' : '' %>>Medium — needs <%= sensitivityPresets.medium.minMessagesInWindow %>+ messages in <%= windowSeconds %>s, at <%= sensitivityPresets.medium.velocityMultiplier %>x your normal pace</option>
+          <option value="high" <%= user.sensitivity === 'high' ? 'selected' : '' %>>High — needs <%= sensitivityPresets.high.minMessagesInWindow %>+ messages in <%= windowSeconds %>s, at <%= sensitivityPresets.high.velocityMultiplier %>x your normal pace</option>
         </select>
+        <p class="hint">
+          This isn't about follower count — it compares your chat's current pace to <em>your own</em> recent normal, so it adapts as your channel grows.
+          But each level also has a flat minimum message count before it'll ever fire, and that cuts against intuition for smaller channels:
+          if your chat rarely hits <%= sensitivityPresets.medium.minMessagesInWindow %> messages in <%= windowSeconds %> seconds even when
+          people are hyped, Medium or Low may never trigger — try <strong>High</strong>. Very active, always-busy chats are the opposite case:
+          <strong>Low</strong> keeps you from getting a clip every few minutes just because your baseline chat volume is already high.
+        </p>
 
         <div class="checkbox-row">
           <input type="checkbox" id="autoPost" name="autoPost" <%= user.auto_post ? 'checked' : '' %> />

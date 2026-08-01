@@ -8,7 +8,8 @@ export const SENSITIVITY_PRESETS = {
   high: { velocityMultiplier: 1.6, minMessagesInWindow: 8, cooldownMs: 90 * 1000 },
 };
 
-const WINDOW_MS = 30 * 1000;
+export const WINDOW_SECONDS = 30;
+const WINDOW_MS = WINDOW_SECONDS * 1000;
 const EMA_ALPHA = 0.05;
 
 const EVENT_WEIGHTS = { message: 1, cheer: 4, subscribe: 5, raid: 8 };
