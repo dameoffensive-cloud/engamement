@@ -43,8 +43,11 @@ export class SpikeDetector {
     const now = Date.now();
     this.events.push({ ts: now, weight });
     this._trimWindow(now);
-    this._updateBaseline(now);
     this._checkForSpike(now);
+    // Baseline update happens AFTER the spike check, and is skipped
+    // entirely whenever the window is already at/near spike territory —
+    // see _updateBaseline for why.
+    this._updateBaseline(now);
   }
 
   _trimWindow(now) {
@@ -57,9 +60,23 @@ export class SpikeDetector {
     return totalWeight / (WINDOW_MS / 1000);
   }
 
+  /**
+   * Baseline is supposed to represent normal, resting chat pace — it should
+   * only drift during genuinely calm periods. Originally this only paused
+   * during the cooldown AFTER a spike fired, which meant a brand-new burst
+   * (no prior spike, so no cooldown active yet) dragged the baseline up in
+   * real time right alongside the burst itself, making the velocity/baseline
+   * ratio a moving target that could never clear the multiplier. Now it also
+   * freezes whenever the window already holds enough weighted events to be
+   * spike territory (`minMessagesInWindow`), so an active burst can't
+   * inflate the very threshold it's being measured against.
+   */
   _updateBaseline(now) {
     const inCooldown = now - this.lastSpikeAt < this.preset.cooldownMs;
-    if (!inCooldown) {
+    const totalWeight = this.events.reduce((sum, e) => sum + e.weight, 0);
+    const possiblyBursting = totalWeight >= this.preset.minMessagesInWindow;
+
+    if (!inCooldown && !possiblyBursting) {
       const velocity = this._currentVelocity();
       this.baselineVelocity = EMA_ALPHA * velocity + (1 - EMA_ALPHA) * this.baselineVelocity;
     }
