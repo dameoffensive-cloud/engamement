@@ -44,8 +44,19 @@
   </div>
 
   <div class="card">
-    <h3>Discord</h3>
-    <p class="muted">Invite the bot to your server, then paste the channel ID it should post clips to.</p>
+    <h3>Twitch chat notifications</h3>
+    <p class="muted">Already on. When chat spikes, GrowLive posts the clip (or a timestamp link) right into your own Twitch chat — no setup needed, included on every plan.</p>
+  </div>
+
+  <div class="card">
+    <h3>Discord <% if (!isPro) { %><span class="muted">(Pro feature)</span><% } %></h3>
+    <p class="muted">
+      <% if (isPro) { %>
+        Invite the bot to your server, then paste the channel ID it should post clips to.
+      <% } else { %>
+        Upgrade to Pro to also have clips posted straight into a Discord channel, not just your Twitch chat.
+      <% } %>
+    </p>
     <% if (discordInviteUrl) { %>
       <p><a href="<%= discordInviteUrl %>" target="_blank" rel="noopener">Invite GrowLive to your Discord server</a></p>
     <% } %>
