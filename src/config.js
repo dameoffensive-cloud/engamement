@@ -34,20 +34,48 @@ export const config = {
     ],
   },
 
+  // Google/YouTube — only used for Ultra tier's multistream monitoring.
+  // Separate OAuth app from Twitch; created in Google Cloud Console.
+  google: {
+    clientId: process.env.GOOGLE_CLIENT_ID || '',
+    clientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
+    redirectUri: `${process.env.BASE_URL || 'http://localhost:3000'}/auth/youtube/callback`,
+    // youtube.readonly: check for an active broadcast, read live chat.
+    // youtube.force-ssl: required scope to POST messages into a live chat.
+    scopes: [
+      'https://www.googleapis.com/auth/youtube.readonly',
+      'https://www.googleapis.com/auth/youtube.force-ssl',
+    ],
+  },
+
   discord: {
     botToken: process.env.DISCORD_BOT_TOKEN || '',
     inviteUrl: process.env.DISCORD_BOT_INVITE_URL || '',
   },
 
+  // A Discord server/channel GrowLive itself runs. Streamers can opt in
+  // (any tier) to have their clips cross-posted here too, alongside their
+  // own channel — visibility for smaller streamers, discovery/marketing
+  // value for GrowLive.
+  discovery: {
+    channelId: process.env.GROWLIVE_DISCOVERY_CHANNEL_ID || '',
+  },
+
   stripe: {
     secretKey: process.env.STRIPE_SECRET_KEY || '',
     publishableKey: process.env.STRIPE_PUBLISHABLE_KEY || '',
-    priceId: process.env.STRIPE_PRICE_ID || '',
+    proPriceId: process.env.STRIPE_PRO_PRICE_ID || '',
+    ultraPriceId: process.env.STRIPE_ULTRA_PRICE_ID || '',
     webhookSecret: process.env.STRIPE_WEBHOOK_SECRET || '',
   },
 
   plan: {
     freeClipMonthlyCap: Number(process.env.FREE_CLIP_MONTHLY_CAP || 15),
+    // Custom Discord channels a streamer can configure themselves, on top
+    // of the free Discovery channel opt-in (which doesn't count against
+    // this — that's not a channel they manage).
+    discordChannelLimits: { free: 0, pro: 2, ultra: Infinity },
+    prices: { pro: '$2.99/mo', ultra: '$5.99/mo' },
   },
 
   databaseFile: process.env.DATABASE_FILE || './data/clipbot.db',

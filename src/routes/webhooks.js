@@ -12,6 +12,7 @@ import { restartTenant } from '../tenantManager.js';
 export const webhooksRouter = express.Router();
 
 const ACTIVE_STATUSES = new Set(['active', 'trialing']);
+const VALID_PLANS = new Set(['pro', 'ultra']);
 
 /**
  * Stripe is the source of truth for subscription status. This is what
@@ -56,14 +57,15 @@ function handleEvent(event) {
         console.warn('[webhooks] checkout.session.completed had no client_reference_id');
         return;
       }
+      const planTier = VALID_PLANS.has(session.metadata?.plan) ? session.metadata.plan : 'pro';
       setUserPlan(userId, {
-        planTier: 'pro',
+        planTier,
         stripeCustomerId: session.customer,
         stripeSubscriptionId: session.subscription,
         stripeStatus: 'active',
       });
       restartTenant(getUserById(userId));
-      console.log(`[webhooks] user ${userId} upgraded to pro via checkout.session.completed`);
+      console.log(`[webhooks] user ${userId} upgraded to ${planTier} via checkout.session.completed`);
       break;
     }
 
@@ -77,7 +79,12 @@ function handleEvent(event) {
       }
 
       const isActive = event.type === 'customer.subscription.updated' && ACTIVE_STATUSES.has(subscription.status);
-      const planTier = isActive ? 'pro' : 'free';
+      // Read the plan back off the subscription's own metadata (stamped at
+      // checkout via subscription_data.metadata) rather than assuming
+      // 'pro' — otherwise every Ultra renewal/update would silently
+      // downgrade someone to Pro-level access.
+      const subscribedPlan = VALID_PLANS.has(subscription.metadata?.plan) ? subscription.metadata.plan : 'pro';
+      const planTier = isActive ? subscribedPlan : 'free';
 
       setUserPlan(user.id, {
         planTier,

@@ -15,14 +15,14 @@ CREATE TABLE IF NOT EXISTS users (
   twitch_access_token TEXT NOT NULL,
   twitch_refresh_token TEXT NOT NULL,
 
-  discord_channel_id TEXT,
+  discord_channel_id TEXT,   -- legacy single-channel column, superseded by discord_channels table below
 
-  plan_tier TEXT NOT NULL DEFAULT 'free',       -- 'free' | 'pro'
+  plan_tier TEXT NOT NULL DEFAULT 'free',       -- 'free' | 'pro' | 'ultra'
   stripe_customer_id TEXT,
   stripe_subscription_id TEXT,
   stripe_status TEXT,                            -- mirrors Stripe subscription status
 
-  sensitivity TEXT NOT NULL DEFAULT 'medium',    -- 'low' | 'medium' | 'high' (pro-adjustable)
+  sensitivity TEXT NOT NULL DEFAULT 'medium',    -- 'low' | 'medium' | 'high' (pro/ultra-adjustable)
   auto_post INTEGER NOT NULL DEFAULT 1,          -- 1 = post immediately, 0 = mod approval required
 
   active INTEGER NOT NULL DEFAULT 1,             -- whether tenantManager should run this streamer
@@ -45,6 +45,27 @@ CREATE TABLE IF NOT EXISTS stripe_events (
   received_at TEXT NOT NULL DEFAULT (datetime('now')),
   raw_payload TEXT
 );
+
+CREATE TABLE IF NOT EXISTS discord_channels (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  channel_id TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE(user_id, channel_id),
+  FOREIGN KEY (user_id) REFERENCES users(id)
+);
+
+CREATE TABLE IF NOT EXISTS clips (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  platform TEXT NOT NULL,        -- 'twitch' | 'youtube'
+  url TEXT NOT NULL,
+  title TEXT,
+  thumbnail_url TEXT,
+  content_type TEXT,             -- nullable until the streamer tags it — see contentTypes.js
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (user_id) REFERENCES users(id)
+);
 `);
 
 // --- Migrations ----------------------------------------------------------
@@ -63,6 +84,26 @@ function addColumnIfMissing(table, columnName, columnDef) {
 
 addColumnIfMissing('users', 'chat_message_template', 'chat_message_template TEXT');
 addColumnIfMissing('users', 'discord_message_template', 'discord_message_template TEXT');
+addColumnIfMissing('users', 'discovery_opt_in', 'discovery_opt_in INTEGER NOT NULL DEFAULT 0');
+addColumnIfMissing('users', 'sensitivity_mode', "sensitivity_mode TEXT NOT NULL DEFAULT 'preset'"); // 'preset' | 'custom'
+addColumnIfMissing('users', 'custom_velocity_multiplier', 'custom_velocity_multiplier REAL');
+addColumnIfMissing('users', 'custom_min_messages', 'custom_min_messages INTEGER');
+addColumnIfMissing('users', 'custom_cooldown_seconds', 'custom_cooldown_seconds INTEGER');
+addColumnIfMissing('users', 'youtube_channel_id', 'youtube_channel_id TEXT');
+addColumnIfMissing('users', 'youtube_access_token', 'youtube_access_token TEXT');
+addColumnIfMissing('users', 'youtube_refresh_token', 'youtube_refresh_token TEXT');
+addColumnIfMissing('users', 'youtube_connected', 'youtube_connected INTEGER NOT NULL DEFAULT 0');
+
+// One-time backfill: move any legacy single discord_channel_id values into
+// the new discord_channels table, so multi-channel support doesn't silently
+// drop channels people already configured before this feature existed.
+(function migrateLegacyDiscordChannel() {
+  const rows = db.prepare(`SELECT id, discord_channel_id FROM users WHERE discord_channel_id IS NOT NULL AND discord_channel_id != ''`).all();
+  for (const row of rows) {
+    db.prepare(`INSERT OR IGNORE INTO discord_channels (user_id, channel_id) VALUES (?, ?)`).run(row.id, row.discord_channel_id);
+  }
+  if (rows.length) console.log(`[db] migration: backfilled ${rows.length} legacy discord_channel_id value(s) into discord_channels`);
+})();
 
 // --- Users -----------------------------------------------------------
 
@@ -99,10 +140,45 @@ export function updateUserTokens(id, { accessToken, refreshToken }) {
   ).run(accessToken, refreshToken, id);
 }
 
-export function updateUserSettings(id, { discordChannelId, sensitivity, autoPost, chatMessageTemplate, discordMessageTemplate }) {
+export function updateUserSettings(
+  id,
+  {
+    sensitivity,
+    autoPost,
+    chatMessageTemplate,
+    discordMessageTemplate,
+    discoveryOptIn,
+    sensitivityMode,
+    customVelocityMultiplier,
+    customMinMessages,
+    customCooldownSeconds,
+  }
+) {
   db.prepare(
-    `UPDATE users SET discord_channel_id = ?, sensitivity = ?, auto_post = ?, chat_message_template = ?, discord_message_template = ?, updated_at = datetime('now') WHERE id = ?`
-  ).run(discordChannelId, sensitivity, autoPost ? 1 : 0, chatMessageTemplate || null, discordMessageTemplate || null, id);
+    `UPDATE users SET
+       sensitivity = ?,
+       auto_post = ?,
+       chat_message_template = ?,
+       discord_message_template = ?,
+       discovery_opt_in = ?,
+       sensitivity_mode = ?,
+       custom_velocity_multiplier = ?,
+       custom_min_messages = ?,
+       custom_cooldown_seconds = ?,
+       updated_at = datetime('now')
+     WHERE id = ?`
+  ).run(
+    sensitivity,
+    autoPost ? 1 : 0,
+    chatMessageTemplate || null,
+    discordMessageTemplate || null,
+    discoveryOptIn ? 1 : 0,
+    sensitivityMode || 'preset',
+    customVelocityMultiplier ?? null,
+    customMinMessages ?? null,
+    customCooldownSeconds ?? null,
+    id
+  );
 }
 
 export function setUserPlan(id, { planTier, stripeCustomerId, stripeSubscriptionId, stripeStatus }) {
@@ -117,6 +193,46 @@ export function getUserByStripeSubscriptionId(subscriptionId) {
 
 export function getUserByStripeCustomerId(customerId) {
   return db.prepare('SELECT * FROM users WHERE stripe_customer_id = ?').get(customerId);
+}
+
+// --- YouTube linking -----------------------------------------------------
+
+export function setYoutubeConnection(id, { channelId, accessToken, refreshToken }) {
+  db.prepare(
+    `UPDATE users SET youtube_channel_id = ?, youtube_access_token = ?, youtube_refresh_token = ?, youtube_connected = 1, updated_at = datetime('now') WHERE id = ?`
+  ).run(channelId, accessToken, refreshToken, id);
+}
+
+export function clearYoutubeConnection(id) {
+  db.prepare(
+    `UPDATE users SET youtube_channel_id = NULL, youtube_access_token = NULL, youtube_refresh_token = NULL, youtube_connected = 0, updated_at = datetime('now') WHERE id = ?`
+  ).run(id);
+}
+
+export function updateYoutubeTokens(id, { accessToken, refreshToken }) {
+  db.prepare(
+    `UPDATE users SET youtube_access_token = ?, youtube_refresh_token = ?, updated_at = datetime('now') WHERE id = ?`
+  ).run(accessToken, refreshToken, id);
+}
+
+// --- Discord channels (multi-channel support) -----------------------------
+
+export function getDiscordChannels(userId) {
+  return db.prepare('SELECT channel_id FROM discord_channels WHERE user_id = ? ORDER BY created_at ASC').all(userId).map((r) => r.channel_id);
+}
+
+/** Returns { ok: true } or { ok: false, reason: string } — enforces the per-tier limit. */
+export function addDiscordChannel(userId, channelId, limit) {
+  const current = getDiscordChannels(userId);
+  if (current.includes(channelId)) return { ok: false, reason: 'That channel is already added.' };
+  if (current.length >= limit) return { ok: false, reason: `Your plan allows up to ${limit} Discord channel(s).` };
+
+  db.prepare('INSERT OR IGNORE INTO discord_channels (user_id, channel_id) VALUES (?, ?)').run(userId, channelId);
+  return { ok: true };
+}
+
+export function removeDiscordChannel(userId, channelId) {
+  db.prepare('DELETE FROM discord_channels WHERE user_id = ? AND channel_id = ?').run(userId, channelId);
 }
 
 // --- Clip usage --------------------------------------------------------
@@ -137,6 +253,26 @@ export function incrementUsage(userId) {
     `INSERT INTO clip_usage (user_id, month_key, count) VALUES (?, ?, 1)
      ON CONFLICT(user_id, month_key) DO UPDATE SET count = count + 1`
   ).run(userId, key);
+}
+
+// --- Clip history --------------------------------------------------------
+
+export function recordClip(userId, { platform, url, title, thumbnailUrl }) {
+  db.prepare(
+    `INSERT INTO clips (user_id, platform, url, title, thumbnail_url) VALUES (?, ?, ?, ?, ?)`
+  ).run(userId, platform, url, title || null, thumbnailUrl || null);
+}
+
+export function getRecentClips(userId, limit = 25) {
+  return db.prepare('SELECT * FROM clips WHERE user_id = ? ORDER BY created_at DESC LIMIT ?').all(userId, limit);
+}
+
+/** Returns true if the update applied (i.e. the clip belongs to this user). */
+export function setClipContentType(clipId, userId, contentType) {
+  const result = db
+    .prepare('UPDATE clips SET content_type = ? WHERE id = ? AND user_id = ?')
+    .run(contentType || null, clipId, userId);
+  return result.changes > 0;
 }
 
 // --- Stripe event idempotency -------------------------------------------

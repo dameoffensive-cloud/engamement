@@ -6,14 +6,22 @@ import { requireLogin } from './auth.js';
 
 export const billingRouter = express.Router();
 
+const VALID_PLANS = new Set(['pro', 'ultra']);
+
 /**
  * Kicks off a Stripe Checkout session and sends the browser straight to
  * Stripe's hosted payment page — no custom form or client-side JS needed.
+ * ?plan=pro or ?plan=ultra selects which one.
  */
 billingRouter.get('/billing/subscribe', requireLogin, async (req, res) => {
+  const plan = req.query.plan;
+  if (!VALID_PLANS.has(plan)) {
+    return res.status(400).send('Missing or invalid ?plan= (must be "pro" or "ultra").');
+  }
+
   const user = getUserById(req.session.userId);
   try {
-    const session = await createCheckoutSession(user);
+    const session = await createCheckoutSession(user, plan);
     res.redirect(303, session.url);
   } catch (err) {
     console.error('[billing] failed to create checkout session:', err.message);
@@ -25,7 +33,7 @@ billingRouter.get('/billing/subscribe', requireLogin, async (req, res) => {
  * Stripe redirects here after a successful checkout. The webhook
  * (checkout.session.completed) is the real source of truth and usually
  * arrives within a second or two, but we also check the session directly
- * here so the user gets instant "you're Pro now" feedback instead of
+ * here so the user gets instant "you're upgraded" feedback instead of
  * waiting on webhook timing.
  */
 billingRouter.get('/billing/success', requireLogin, async (req, res) => {
@@ -36,8 +44,9 @@ billingRouter.get('/billing/success', requireLogin, async (req, res) => {
     const session = await getCheckoutSession(session_id);
     if (session.payment_status === 'paid' || session.status === 'complete') {
       const subscription = session.subscription; // expanded object
+      const planTier = VALID_PLANS.has(session.metadata?.plan) ? session.metadata.plan : 'pro';
       setUserPlan(req.session.userId, {
-        planTier: 'pro',
+        planTier,
         stripeCustomerId: session.customer,
         stripeSubscriptionId: subscription?.id || session.subscription,
         stripeStatus: subscription?.status || 'active',

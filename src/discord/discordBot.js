@@ -73,4 +73,21 @@ export class DiscordBot {
     await message.react(APPROVE_EMOJI);
     await message.react(REJECT_EMOJI);
   }
+
+  /**
+   * Posts to multiple channels (a streamer's own configured channels, plus
+   * optionally the GrowLive Discovery channel). Each channel is attempted
+   * independently — one bad/removed channel ID shouldn't stop the others
+   * from getting the clip.
+   */
+  async postClipToChannels(channelIds, clip, options = {}) {
+    const uniqueIds = [...new Set(channelIds.filter(Boolean))];
+    await Promise.all(
+      uniqueIds.map((channelId) =>
+        this.postClip(channelId, clip, options).catch((err) =>
+          console.warn(`[discordBot] failed posting to channel ${channelId}:`, err.message)
+        )
+      )
+    );
+  }
 }

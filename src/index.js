@@ -7,6 +7,7 @@ import './db.js'; // ensures schema is created before anything else runs
 import { DiscordBot } from './discord/discordBot.js';
 import { initTenantManager, startAllActiveTenants } from './tenantManager.js';
 import { authRouter } from './routes/auth.js';
+import { youtubeAuthRouter } from './routes/youtubeAuth.js';
 import { dashboardRouter } from './routes/dashboard.js';
 import { billingRouter } from './routes/billing.js';
 import { webhooksRouter } from './routes/webhooks.js';
@@ -42,10 +43,11 @@ async function main() {
 
   app.get('/', (req, res) => {
     if (req.session?.userId) return res.redirect('/dashboard');
-    res.render('landing', { freeCap: config.plan.freeClipMonthlyCap });
+    res.render('landing', { freeCap: config.plan.freeClipMonthlyCap, prices: config.plan.prices });
   });
 
   app.use(authRouter);
+  app.use(youtubeAuthRouter);
   app.use(dashboardRouter);
   app.use(billingRouter);
 

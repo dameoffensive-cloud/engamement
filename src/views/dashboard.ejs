@@ -12,7 +12,7 @@
     <div class="nav">
       <span class="nav-brand"><span class="dot"></span> GrowLive</span>
       <div class="nav-right">
-        <span class="badge <%= isPro ? 'pro' : 'free' %>"><%= isPro ? '★ Pro' : 'Free' %></span>
+        <span class="badge <%= isUltra ? 'pro' : (isPro ? 'pro' : 'free') %>"><%= isUltra ? '★ Ultra' : (isPro ? '★ Pro' : 'Free') %></span>
         <span class="muted" style="margin:0;"><%= user.twitch_login %></span>
       </div>
     </div>
@@ -21,23 +21,29 @@
       <h3><span class="card-icon">📊</span> Your plan</h3>
       <p class="muted">
         <% if (isPro) { %>
-          Unlimited clips this month — thanks for being on Pro.
+          Unlimited clips this month<% if (isUltra) { %> — Ultra, thanks for the support<% } %>.
         <% } else { %>
           <strong><%= usage %></strong> / <%= freeCap %> clips used this month.
         <% } %>
       </p>
 
       <% if (!isPro) { %>
-        <a class="btn" href="/billing/subscribe">Upgrade to Pro — $7/mo</a>
+        <a class="btn" href="/billing/subscribe?plan=pro">Upgrade to Pro — <%= prices.pro %></a>
+        <a class="btn secondary" href="/billing/subscribe?plan=ultra" style="margin-left:8px;">Upgrade to Ultra — <%= prices.ultra %></a>
+      <% } else if (!isUltra) { %>
+        <a class="btn" href="/billing/subscribe?plan=ultra">Upgrade to Ultra — <%= prices.ultra %></a>
+        <form method="POST" action="/billing/cancel" onsubmit="return confirm('Cancel your Pro subscription?');" style="display:inline-block; margin-left:8px;">
+          <button class="btn secondary" type="submit">Cancel subscription</button>
+        </form>
       <% } else { %>
-        <form method="POST" action="/billing/cancel" onsubmit="return confirm('Cancel your Pro subscription?');">
+        <form method="POST" action="/billing/cancel" onsubmit="return confirm('Cancel your Ultra subscription?');">
           <button class="btn secondary" type="submit">Cancel subscription</button>
         </form>
       <% } %>
     </div>
 
-    <!-- One form spans both cards below so a save never accidentally blanks
-         out settings from the other card that weren't shown in this submit. -->
+    <!-- One form spans the settings cards below so a save never accidentally
+         blanks out settings from another card that weren't shown in this submit. -->
     <form method="POST" action="/settings">
 
       <div class="card">
@@ -50,28 +56,9 @@
       </div>
 
       <div class="card">
-        <h3><span class="card-icon">🎮</span> Discord <% if (!isPro) { %><span class="badge muted-pill">Pro feature</span><% } %></h3>
-        <p class="muted">
-          <% if (isPro) { %>
-            Invite the bot to your server, then paste the channel ID it should post clips to.
-          <% } else { %>
-            Upgrade to Pro to also have clips posted straight into a Discord channel, not just your Twitch chat.
-          <% } %>
-        </p>
-        <% if (discordInviteUrl) { %>
-          <p class="muted"><a href="<%= discordInviteUrl %>" target="_blank" rel="noopener">Invite GrowLive to your Discord server →</a></p>
-        <% } %>
+        <h3><span class="card-icon">🎯</span> Spike sensitivity <% if (!isPro) { %><span class="badge muted-pill">Pro+ feature</span><% } %></h3>
 
-        <label for="discordChannelId">Discord channel ID</label>
-        <input type="text" id="discordChannelId" name="discordChannelId" value="<%= user.discord_channel_id || '' %>" placeholder="e.g. 123456789012345678" />
-
-        <label for="discordMessageTemplate">Discord message text <% if (!isPro) { %><span class="muted">(used once you're on Pro)</span><% } %></label>
-        <textarea id="discordMessageTemplate" name="discordMessageTemplate" rows="2" maxlength="300" placeholder="<%= defaultDiscordTemplate %>"><%= user.discord_message_template || '' %></textarea>
-        <p class="hint">Shown as the embed description — <code>{clip_url}</code> works here too, though the clip is already linked via the embed title. Leave blank to use the default: "<%= defaultDiscordTemplate %>"</p>
-
-        <hr class="divider" />
-
-        <label for="sensitivity">Spike sensitivity <% if (!isPro) { %><span class="muted">(Pro only — locked to Medium)</span><% } %></label>
+        <label for="sensitivity">Preset <% if (!isPro) { %><span class="muted">(Pro+ only — locked to Medium)</span><% } %></label>
         <select id="sensitivity" name="sensitivity" <%= isPro ? '' : 'disabled' %>>
           <option value="low" <%= user.sensitivity === 'low' ? 'selected' : '' %>>Low — needs <%= sensitivityPresets.low.minMessagesInWindow %>+ messages in <%= windowSeconds %>s, at <%= sensitivityPresets.low.velocityMultiplier %>x your normal pace</option>
           <option value="medium" <%= user.sensitivity === 'medium' ? 'selected' : '' %>>Medium — needs <%= sensitivityPresets.medium.minMessagesInWindow %>+ messages in <%= windowSeconds %>s, at <%= sensitivityPresets.medium.velocityMultiplier %>x your normal pace</option>
@@ -79,11 +66,62 @@
         </select>
         <p class="hint">
           This isn't about follower count — it compares your chat's current pace to <em>your own</em> recent normal, so it adapts as your channel grows.
-          But each level also has a flat minimum message count before it'll ever fire, and that cuts against intuition for smaller channels:
-          if your chat rarely hits <%= sensitivityPresets.medium.minMessagesInWindow %> messages in <%= windowSeconds %> seconds even when
-          people are hyped, Medium or Low may never trigger — try <strong>High</strong>. Very active, always-busy chats are the opposite case:
-          <strong>Low</strong> keeps you from getting a clip every few minutes just because your baseline chat volume is already high.
+          But each level also has a flat minimum message count before it'll ever fire: if your chat rarely hits that many messages even when people
+          are hyped, try <strong>High</strong>. Very active, always-busy chats should try <strong>Low</strong> instead, so it isn't firing every few
+          minutes just because baseline volume is already high.
         </p>
+
+        <% if (isPro) { %>
+          <hr class="divider" />
+          <div class="checkbox-row">
+            <input type="checkbox" id="sensitivityModeCustom" name="sensitivityMode" value="custom" <%= user.sensitivity_mode === 'custom' ? 'checked' : '' %> />
+            <label for="sensitivityModeCustom">Use advanced custom sensitivity instead of the preset above (for when none of the presets fit your chat)</label>
+          </div>
+
+          <label for="customVelocityMultiplier">Velocity multiplier</label>
+          <input type="text" id="customVelocityMultiplier" name="customVelocityMultiplier" value="<%= user.custom_velocity_multiplier ?? '' %>" placeholder="e.g. 2.5" />
+          <p class="hint">How many times faster than your normal pace chat needs to be moving. Lower = triggers more easily. Typical range: 1.5–5.</p>
+
+          <label for="customMinMessages">Minimum messages in <%= windowSeconds %>s</label>
+          <input type="text" id="customMinMessages" name="customMinMessages" value="<%= user.custom_min_messages ?? '' %>" placeholder="e.g. 15" />
+          <p class="hint">A hard floor — chat must hit at least this many weighted messages in the window no matter how fast the multiplier is cleared. Lower this if your chat is small.</p>
+
+          <label for="customCooldownSeconds">Cooldown between clips (seconds)</label>
+          <input type="text" id="customCooldownSeconds" name="customCooldownSeconds" value="<%= user.custom_cooldown_seconds ?? '' %>" placeholder="e.g. 180" />
+          <p class="hint">Minimum time after one clip before another can fire, so one long hype moment doesn't generate a dozen clips back to back.</p>
+        <% } %>
+      </div>
+
+      <div class="card">
+        <h3><span class="card-icon">🌍</span> GrowLive Discovery <span class="badge muted-pill">Any plan</span></h3>
+        <p class="muted">Opt in to also have your clips cross-posted to the GrowLive community Discord — extra visibility for your channel, alongside whatever else you've configured below.</p>
+        <% if (!discoveryAvailable) { %>
+          <p class="hint">Not set up yet on this server.</p>
+        <% } else { %>
+          <div class="checkbox-row">
+            <input type="checkbox" id="discoveryOptIn" name="discoveryOptIn" <%= user.discovery_opt_in ? 'checked' : '' %> />
+            <label for="discoveryOptIn">Also post my clips to the GrowLive Discovery Discord</label>
+          </div>
+        <% } %>
+      </div>
+
+      <div class="card">
+        <h3><span class="card-icon">🎮</span> Discord <% if (!isPro) { %><span class="badge muted-pill">Pro+ feature</span><% } %></h3>
+        <p class="muted">
+          <% if (isPro) { %>
+            Invite the bot to your server, then add the channel ID(s) it should post clips to
+            (<%= channelLimit === null ? 'unlimited on Ultra' : channelLimit + ' included on Pro' %>).
+          <% } else { %>
+            Upgrade to Pro to have clips posted straight into your own Discord channel(s), not just your Twitch chat.
+          <% } %>
+        </p>
+        <% if (discordInviteUrl) { %>
+          <p class="muted"><a href="<%= discordInviteUrl %>" target="_blank" rel="noopener">Invite GrowLive to your Discord server →</a></p>
+        <% } %>
+
+        <label for="discordMessageTemplate">Discord message text <% if (!isPro) { %><span class="muted">(used once you're on Pro)</span><% } %></label>
+        <textarea id="discordMessageTemplate" name="discordMessageTemplate" rows="2" maxlength="300" placeholder="<%= defaultDiscordTemplate %>"><%= user.discord_message_template || '' %></textarea>
+        <p class="hint">Shown as the embed description — <code>{clip_url}</code> works here too, though the clip is already linked via the embed title. Leave blank to use the default: "<%= defaultDiscordTemplate %>"</p>
 
         <div class="checkbox-row">
           <input type="checkbox" id="autoPost" name="autoPost" <%= user.auto_post ? 'checked' : '' %> />
@@ -94,6 +132,80 @@
       </div>
 
     </form>
+
+    <% if (isPro) { %>
+      <div class="card">
+        <h3><span class="card-icon">🔗</span> Your Discord channels</h3>
+        <% if (channelError) { %>
+          <p class="hint" style="color:#b45309;"><%= channelError %></p>
+        <% } %>
+        <% if (discordChannels.length === 0) { %>
+          <p class="muted">No channels added yet.</p>
+        <% } %>
+        <% discordChannels.forEach(function(channelId) { %>
+          <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--border);">
+            <span><%= channelId %></span>
+            <form method="POST" action="/settings/discord-channels/remove">
+              <input type="hidden" name="channelId" value="<%= channelId %>" />
+              <button class="btn secondary" type="submit" style="padding:4px 10px; font-size:0.82rem;">Remove</button>
+            </form>
+          </div>
+        <% }); %>
+
+        <% if (channelLimit === null || discordChannels.length < channelLimit) { %>
+          <form method="POST" action="/settings/discord-channels/add" style="margin-top:16px; display:flex; gap:8px;">
+            <input type="text" name="channelId" placeholder="Discord channel ID" style="flex:1;" />
+            <button class="btn" type="submit">Add</button>
+          </form>
+        <% } else { %>
+          <p class="hint">You've reached your plan's channel limit<% if (!isUltra) { %> — upgrade to Ultra for unlimited channels<% } %>.</p>
+        <% } %>
+      </div>
+    <% } %>
+
+    <div class="card">
+      <h3><span class="card-icon">🎬</span> Clip history</h3>
+      <p class="muted">Your most recent clips. Tag each one with what you'd want to make from it later — this is just for your own planning, nothing posts anywhere from a tag.</p>
+
+      <% if (recentClips.length === 0) { %>
+        <p class="muted">No clips yet — once chat spikes, they'll show up here.</p>
+      <% } else { %>
+        <% recentClips.forEach(function(clip) { %>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid var(--border); flex-wrap:wrap;">
+            <div style="flex:1; min-width:200px;">
+              <a href="<%= clip.url %>" target="_blank" rel="noopener"><%= clip.title || clip.url %></a>
+              <div class="hint" style="margin:0;">
+                <span class="badge muted-pill"><%= clip.platform %></span>
+                <%= new Date(clip.created_at).toLocaleString() %>
+              </div>
+            </div>
+            <form method="POST" action="/clips/<%= clip.id %>/content-type" style="display:flex; align-items:center; gap:6px;">
+              <select name="contentType" onchange="this.form.submit()">
+                <% contentTypes.forEach(function(type) { %>
+                  <option value="<%= type.value %>" <%= (clip.content_type || '') === type.value ? 'selected' : '' %>><%= type.label %></option>
+                <% }); %>
+              </select>
+              <noscript><button class="btn secondary" type="submit" style="padding:4px 10px; font-size:0.82rem;">Save</button></noscript>
+            </form>
+          </div>
+        <% }); %>
+      <% } %>
+    </div>
+
+    <div class="card">
+      <h3><span class="card-icon">📺</span> YouTube <% if (!isUltra) { %><span class="badge muted-pill">Ultra feature</span><% } %></h3>
+      <% if (!isUltra) { %>
+        <p class="muted">Ultra can monitor Twitch and YouTube at the same time if you multistream — whichever platform's chat actually spikes gets posted. Upgrade to Ultra to link your YouTube channel.</p>
+      <% } else if (user.youtube_connected) { %>
+        <p class="muted">Connected: YouTube channel <code><%= user.youtube_channel_id %></code>. GrowLive is watching for live broadcasts on this channel too.</p>
+        <form method="POST" action="/auth/youtube/unlink">
+          <button class="btn secondary" type="submit">Unlink YouTube</button>
+        </form>
+      <% } else { %>
+        <p class="muted">Not connected yet. YouTube has no API for creating real clips like Twitch does, so spikes on YouTube post a timestamped link into the moment instead of a trimmed clip.</p>
+        <a class="btn" href="/auth/youtube">Link YouTube account</a>
+      <% } %>
+    </div>
 
     <div class="footer-actions">
       <form method="POST" action="/logout">
