@@ -32,7 +32,7 @@
       <div class="card">
         <h3><span class="card-icon">🔗</span> Your Discord channels</h3>
         <% if (channelError) { %>
-          <p class="hint" style="color:#b45309;"><%= channelError %></p>
+          <p class="hint" style="color:var(--amber);"><%= channelError %></p>
         <% } %>
         <% if (discordChannels.length === 0) { %>
           <p class="muted">No channels added yet.</p>
