@@ -1,7 +1,7 @@
 {
   "name": "growlive",
   "version": "0.1.0",
-  "description": "GrowLive — hosted multi-tenant Twitch chat-spike clip bot: streamers sign in with Twitch, connect a Discord channel, and pay via PayPal for the Pro tier.",
+  "description": "GrowLive — hosted multi-tenant Twitch chat-spike clip bot: streamers sign in with Twitch, connect a Discord channel, and pay via Stripe for the Pro tier.",
   "type": "module",
   "main": "src/index.js",
   "scripts": {
@@ -18,6 +18,7 @@
     "dotenv": "^16.4.5",
     "ejs": "^3.1.10",
     "express": "^4.19.2",
+    "stripe": "^17.4.0",
     "ws": "^8.16.0"
   },
   "license": "MIT"
